@@ -259,3 +259,15 @@ details[open] .plus::before{transform:rotate(180deg)}
 .theme:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 :root[data-theme=dark] .scrolled .nav{box-shadow:0 10px 30px -16px rgba(0,0,0,.7)}
 :root[data-theme=dark] .cart-logo,:root[data-theme=dark] .btn.primary{color:#fff}
+
+/* ---------- Topic pages ---------- */
+.crumbs{display:flex;gap:10px;padding:18px 40px 0;font-size:14px;color:var(--muted)}
+.crumbs a:hover{color:var(--blue)}
+.guide .show-text{padding-top:36px}
+.h1-guide{font-size:44px;line-height:1.08;margin:16px 0 18px}
+.steps-list{list-style:none}
+.steps-list .cell:first-child::after{display:none}
+a.chip:hover{border-color:var(--blue);color:var(--blue)}
+.foot-links{display:flex;flex-wrap:wrap;gap:8px 20px}
+.foot-links a:hover{color:var(--ink)}
+@media (max-width:900px){.h1-guide{font-size:34px}.crumbs{padding:16px 24px 0}}

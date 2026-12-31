@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://safetysociety2021.github.io/seamless-pdf-app/sitemap.xml
