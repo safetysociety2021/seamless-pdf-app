@@ -454,3 +454,6 @@ a.chip:hover{border-color:var(--blue);color:var(--blue)}
 .cc-def{display:flex;gap:8px;align-items:center;font-size:14.5px;margin:-4px 0 14px;cursor:pointer}
 .ask-d .input{max-width:none}
 .ask-d .p-status{margin:0 0 16px!important;font-size:14px}
+.cc-badge svg{width:34px;height:auto;max-height:26px;fill:#fff}
+.cc-visa svg{width:40px}
+.cc-mastercard{background:#fff;border:1px solid var(--line)}.cc-mastercard svg{fill:#EB001B;width:34px}

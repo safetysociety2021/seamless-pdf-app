@@ -292,7 +292,7 @@
       <h3 class="p-sub">Payment method</h3>
       <div class="p-card p-cards">
         ${(a.cards || []).map(c => `<div class="p-cardrow">
-          <span class="cc-badge cc-${esc(c.brand.toLowerCase().replace(/\s+/g, ''))}">${esc(({ Mastercard: 'MC', 'American Express': 'AMEX', Discover: 'DISC' })[c.brand] || c.brand)}</span>
+          <span class="cc-badge cc-${esc(c.brand.toLowerCase().replace(/\s+/g, ''))}" title="${esc(c.brand)}">${I['cc-' + c.brand.toLowerCase().replace(/\s+/g, '')] || esc(c.brand)}</span>
           <div><b>${esc(c.brand)} ending in ${esc(c.last4)}</b><span>Expires ${esc(c.exp)}</span></div>
           ${c.isDefault ? '<span class="pill">Default</span>' : `<button class="btn small" type="button" data-def="${esc(c.id)}">Make default</button>`}
           <button class="btn small" type="button" data-rmc="${esc(c.id)}">Remove</button></div>`).join('') || '<p>No card saved yet.</p>'}
