@@ -67,7 +67,10 @@
         const a = db.accounts[email] ||= { email, created: now, receipts: [], devicesUsed: [] };
         Object.assign(a, { plan, billing, devices: plan === 'business' ? devices : 2, status: 'active', cancelAt: null, renews: addMonths(now, billing === 'annual' ? 12 : 1) });
         a.licence ||= licenceKey();
-        a.receipts.unshift({ id: 'R-' + rand(8, '0123456789'), date: now, desc: `Seamless PDF App ${planName(a)}${plan === 'business' ? `, ${devices} devices` : ''}`, amount, status: 'Paid' });
+        a.cards ||= [];
+        if (!a.cards.length) a.cards.push({ id: 'c' + rand(8, '0123456789'), brand: 'Visa', last4: '4242', exp: '12/29', isDefault: true }); // preview: stands in for the card paid with at checkout
+        const card = a.cards.find(c => c.isDefault) || a.cards[0];
+        a.receipts.unshift({ paidWith: `${card.brand} •••• ${card.last4}`, id: 'R-' + rand(8, '0123456789'), date: now, desc: `Seamless PDF App ${planName(a)}${plan === 'business' ? `, ${devices} devices` : ''}`, amount, status: 'Paid' });
       });
       const code = await Accounts.issueCode(email, 60 * 24), a = Accounts.get(email);
       return send(email, 'Your Seamless PDF App account is ready', emailHtml('Thanks for your purchase!',
@@ -229,6 +232,38 @@
     $('#out').addEventListener('click', () => { Accounts.signOut(); view = { step: 'signin', email: a.email, tab: 'plan' }; render(); });
     ({ plan: planTab, downloads: downloadsTab, receipts: receiptsTab, licence: licenceTab, security: securityTab })[view.tab](a, $('#p-main'));
   }
+  // Add a card. Live, this is Stripe's secure card form; here only the brand, last 4 digits and expiry are kept.
+  const brandOf = n => /^4/.test(n) ? 'Visa' : /^(5[1-5]|2[2-7])/.test(n) ? 'Mastercard' : /^3[47]/.test(n) ? 'American Express' : /^6(011|5)/.test(n) ? 'Discover' : 'Card';
+  const luhn = n => { let sum = 0; [...n].reverse().forEach((d, i) => { let v = +d; if (i % 2) { v *= 2; if (v > 9) v -= 9; } sum += v; }); return n.length >= 13 && sum % 10 === 0; };
+  function addCard(a) {
+    let d = document.getElementById('card-d');
+    if (!d) { d = document.createElement('dialog'); d.id = 'card-d'; d.className = 'ask-d'; document.body.append(d); }
+    d.innerHTML = `<form id="card-f" novalidate><h3>Add a card</h3>
+      ${STATIC ? '<p class="p-status warn">Preview: use a test number such as 4242 4242 4242 4242. Nothing is charged.</p>' : ''}
+      <label class="input"><span>Card number</span><input id="cc-n" inputmode="numeric" autocomplete="cc-number" placeholder="1234 1234 1234 1234" maxlength="23"></label>
+      <div class="cc-row"><label class="input"><span>Expiry</span><input id="cc-e" inputmode="numeric" autocomplete="cc-exp" placeholder="MM / YY" maxlength="7"></label>
+      <label class="input"><span>Security code</span><input id="cc-c" inputmode="numeric" autocomplete="cc-csc" placeholder="CVC" maxlength="4"></label></div>
+      <label class="cc-def"><input type="checkbox" id="cc-d" checked> Use this card for payments</label>
+      <p class="form-msg" id="cc-msg" role="status"></p>
+      <div class="auth-btns"><button class="btn" type="button" value="no" id="cc-x">Cancel</button><button class="btn primary" type="submit">Save card</button></div></form>`;
+    const n = d.querySelector('#cc-n'), e = d.querySelector('#cc-e');
+    n.addEventListener('input', () => { n.value = n.value.replace(/\D/g, '').slice(0, 19).replace(/(.{4})/g, '$1 ').trim(); });
+    e.addEventListener('input', () => { const v = e.value.replace(/\D/g, '').slice(0, 4); e.value = v.length > 2 ? v.slice(0, 2) + ' / ' + v.slice(2) : v; });
+    d.querySelector('#cc-x').onclick = () => d.close();
+    d.querySelector('#card-f').addEventListener('submit', ev => {
+      ev.preventDefault(); const num = n.value.replace(/\D/g, ''), [mm, yy] = e.value.split('/').map(x => Number(x)), msg = d.querySelector('#cc-msg');
+      const now = new Date(), expired = !mm || mm > 12 || !yy || new Date(2000 + yy, mm) <= now;
+      if (!luhn(num)) return note(msg, 'Check the card number.', true);
+      if (expired) return note(msg, 'Check the expiry date.', true);
+      if (!/^\d{3,4}$/.test(d.querySelector('#cc-c').value)) return note(msg, 'Enter the 3 or 4 digit security code.', true);
+      const card = { id: 'c' + rand(8, '0123456789'), brand: brandOf(num), last4: num.slice(-4), exp: `${String(mm).padStart(2, '0')}/${String(yy).padStart(2, '0')}`, isDefault: false };
+      const makeDefault = d.querySelector('#cc-d').checked;
+      Accounts.update(a.email, x => { x.cards ||= []; if (makeDefault || !x.cards.length) { x.cards.forEach(c => { c.isDefault = false; }); card.isDefault = true; } x.cards.push(card); });
+      d.close(); toast('Card added.'); dashboard(Accounts.get(a.email));
+    });
+    d.showModal(); n.focus();
+  }
+
   // Our own confirm box, in the site's style (the browser's pop-up looks out of place).
   function ask(title, text, yes = 'OK', no = 'Cancel', danger = false) {
     let d = document.getElementById('ask');
@@ -253,6 +288,16 @@
           <div class="p-price"><b>${money(price)}</b><span>/ ${per}</span></div></div>
         <p class="p-status ${ending ? 'warn' : ''}">${ending ? `Cancelled. Your plan ends on <b>${day(a.cancelAt)}</b> and you won't be charged again.` : `Next payment: <b>${money(price)}</b> on <b>${day(a.renews)}</b>.`}</p>
         <div class="auth-btns">${ending ? '<button class="btn primary" id="resume" type="button">Keep my plan</button>' : '<button class="btn" id="cancel" type="button">Cancel plan</button>'}</div>
+      </div>
+      <h3 class="p-sub">Payment method</h3>
+      <div class="p-card p-cards">
+        ${(a.cards || []).map(c => `<div class="p-cardrow">
+          <span class="cc-badge cc-${esc(c.brand.toLowerCase().replace(/\s+/g, ''))}">${esc(({ Mastercard: 'MC', 'American Express': 'AMEX', Discover: 'DISC' })[c.brand] || c.brand)}</span>
+          <div><b>${esc(c.brand)} ending in ${esc(c.last4)}</b><span>Expires ${esc(c.exp)}</span></div>
+          ${c.isDefault ? '<span class="pill">Default</span>' : `<button class="btn small" type="button" data-def="${esc(c.id)}">Make default</button>`}
+          <button class="btn small" type="button" data-rmc="${esc(c.id)}">Remove</button></div>`).join('') || '<p>No card saved yet.</p>'}
+        <div class="auth-btns p-addcard"><button class="btn" type="button" id="add-card">${I['credit-card'] || ''}Add a card</button></div>
+        <p class="p-help">Payments use your default card. Card details are handled by our payment provider, Stripe; we never see or store your full card number.</p>
       </div>
       <h3 class="p-sub">Change plan</h3>
       <form class="p-card" id="change">
@@ -286,6 +331,17 @@
       Accounts.update(a.email, x => { x.cancelAt = x.renews; }); toast('Plan cancelled.');
       location.href = (CFG.cancel || 'cancel') + '#survey';
     });
+    root.querySelectorAll('[data-def]').forEach(b => b.addEventListener('click', () => {
+      Accounts.update(a.email, x => x.cards.forEach(c => { c.isDefault = c.id === b.dataset.def; })); toast('Default card changed.'); dashboard(Accounts.get(a.email));
+    }));
+    root.querySelectorAll('[data-rmc]').forEach(b => b.addEventListener('click', async () => {
+      const c = a.cards.find(x => x.id === b.dataset.rmc), onlyOne = a.cards.length === 1, active = a.plan && !(a.cancelAt && new Date(a.cancelAt) > new Date());
+      if (onlyOne && active) { await ask('Add another card first', 'Your plan renews with this card. Add a new card, then you can remove this one.', 'Add a card', 'Close') && addCard(a); return; }
+      if (!(await ask('Remove this card?', `${c.brand} ending in ${c.last4} will be removed from your account.`, 'Remove card', 'Keep it', true))) return;
+      Accounts.update(a.email, x => { x.cards = x.cards.filter(y => y.id !== c.id); if (x.cards.length && !x.cards.some(y => y.isDefault)) x.cards[0].isDefault = true; });
+      toast('Card removed.'); dashboard(Accounts.get(a.email));
+    }));
+    $('#add-card').addEventListener('click', () => addCard(a));
     $('#resume')?.addEventListener('click', () => { Accounts.update(a.email, x => { x.cancelAt = null; }); toast('Your plan continues.'); dashboard(Accounts.get(a.email)); });
   }
 
@@ -312,7 +368,7 @@
       const r = a.receipts.find(x => x.id === b.dataset.r), d = $('#receipt');
       d.innerHTML = `<div class="receipt" id="receipt-doc">
         <div class="r-head"><div class="r-brand">${document.querySelector('.brand svg')?.outerHTML || ''}<b>Seamless PDF App</b></div><div><h3>Receipt</h3><span>${esc(r.id)}</span></div></div>
-        <div class="r-meta"><div><span>Billed to</span><b>${esc(a.email)}</b></div><div><span>Date paid</span><b>${day(r.date)}</b></div><div><span>Seller</span><b>Safety Society</b></div></div>
+        <div class="r-meta"><div><span>Billed to</span><b>${esc(a.email)}</b></div><div><span>Date paid</span><b>${day(r.date)}</b></div><div><span>${r.paidWith ? 'Paid with' : 'Seller'}</span><b>${esc(r.paidWith || 'Safety Society')}</b></div></div>
         <table class="r-tbl"><thead><tr><th>Description</th><th>Amount</th></tr></thead><tbody><tr><td>${esc(r.desc)}</td><td>${money(r.amount)}</td></tr></tbody>
         <tfoot><tr><td>Total paid</td><td>${money(r.amount)}</td></tr></tfoot></table>
         ${STATIC ? '<p class="r-note">Preview receipt: no real payment was taken.</p>' : ''}
