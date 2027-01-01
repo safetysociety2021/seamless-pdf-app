@@ -13,19 +13,24 @@
   // Plain Markdown for text, plus one-line blocks for the designed parts:
   //   [[button Open the app | https://...]]   [[promo]]   [[divider]]   [[signature]]   [[image https://... | description]]
   // A "- " list becomes a list with check marks; "> " becomes a highlighted note. Old HTML messages still work.
-  const BLOCKS = {
-    Button: '[[button Open the app | {{site_url}}]]',
-    'Promo code box': '[[promo]]',
-    Divider: '[[divider]]',
-    Image: '[[image https://example.com/picture.png | Describe the picture]]',
-    Signature: '[[signature]]',
-  };
   const ICON = {"bold": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8\" /></svg>", "italic": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><line x1=\"19\" x2=\"10\" y1=\"4\" y2=\"4\" /> <line x1=\"14\" x2=\"5\" y1=\"20\" y2=\"20\" /> <line x1=\"15\" x2=\"9\" y1=\"4\" y2=\"20\" /></svg>", "heading": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 20V4\" /> <path d=\"M6 12h12\" /> <path d=\"M6 20V4\" /></svg>", "list": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 5h.01\" /> <path d=\"M3 12h.01\" /> <path d=\"M3 19h.01\" /> <path d=\"M8 5h13\" /> <path d=\"M8 12h13\" /> <path d=\"M8 19h13\" /></svg>", "text-quote": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17 5H3\" /> <path d=\"M21 12H8\" /> <path d=\"M21 19H8\" /> <path d=\"M3 12v7\" /></svg>", "link": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13\" /> <path d=\"m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11\" /> <path d=\"m9 15 6-6\" /></svg>"};
   const TOOLS = [
-    // Icons: Lucide (ISC), see website/icons.
-    [ICON.bold, 'Bold', '**', '**', 'bold text'], [ICON.italic, 'Italic', '*', '*', 'italic text'], [ICON.heading, 'Heading', '# ', '', 'Heading'],
-    [ICON.list, 'List', '- ', '', 'List item'], [ICON['text-quote'], 'Highlighted note', '> ', '', 'Something worth noticing'], [ICON.link, 'Link', '[', '](https://)', 'link text'],
+    ['bold', 'Bold (Ctrl+B)'], ['italic', 'Italic (Ctrl+I)'], ['heading', 'Heading'],
+    ['list', 'List with check marks'], ['text-quote', 'Highlighted note'], ['link', 'Link'],
   ];
+  const BLOCK_BTNS = [['button', 'Button'], ['promo', 'Promo code box'], ['image', 'Picture'], ['divider', 'Divider'], ['signature', 'Signature']];
+  const editorHtml = (id, body) => `<div class="rte-wrap">
+    <div class="rte-head"><span>Message</span><button type="button" class="linkish" data-mode>Edit as text</button></div>
+    <div class="rte-bar" role="toolbar" aria-label="Formatting">
+      ${TOOLS.map(([k, t]) => `<button type="button" data-cmd="${k}" title="${t}" aria-label="${t}">${ICON[k]}</button>`).join('')}
+      <span class="sep"></span>
+      ${['name', 'promo_code'].map(v => `<button type="button" data-var="${v}" class="fld" title="Insert the subscriber's ${v === 'name' ? 'first name' : 'promo code'}">${v === 'name' ? 'First name' : 'Promo code'}</button>`).join('')}
+    </div>
+    <div class="rte-blocks"><span>Add:</span>${BLOCK_BTNS.map(([k, l]) => `<button type="button" data-add="${k}">+ ${l}</button>`).join('')}</div>
+    <div class="rte" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Message" data-placeholder="Write your message…"></div>
+    <textarea id="${id}" class="rte-src" rows="16" spellcheck="true" hidden>${esc(body)}</textarea>
+    <p class="hint-s rte-hint" hidden>Markdown: <span class="code"># Heading</span> · <span class="code">**bold**</span> · <span class="code">*italic*</span> · <span class="code">- list</span> · <span class="code">> note</span> · <span class="code">[link](https://…)</span></p>
+  </div>`;
   const safeUrl = u => /^(https?:|mailto:|\{\{)/i.test(u.trim()) ? u.trim() : '#';
   function inline(t) {
     return esc(t)
@@ -52,7 +57,7 @@
       if ((m = t.match(/^\[\[\s*(\w+)\s*(.*?)\]\]$/))) {
         flush();
         const [a = '', b = ''] = m[2].split('|').map(x => x.trim()), kind = m[1].toLowerCase();
-        if (kind === 'button') out.push(`<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td style="border-radius:999px;background:{{color}}"><a href="${esc(safeUrl(b || '{{site_url}}'))}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px">${esc(a || 'Open')}</a></td></tr></table>`);
+        if (kind === 'button') out.push(`<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td style="border-radius:6px;background:{{color}}"><a href="${esc(safeUrl(b || '{{site_url}}'))}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:6px">${esc(a || 'Open')}</a></td></tr></table>`);
         else if (kind === 'promo') out.push(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td align="center" style="padding:22px;border:2px dashed {{color}};border-radius:12px;background:#f4f8fc"><div style="font-size:12px;letter-spacing:.14em;color:#4a5b70;text-transform:uppercase">${esc(a || 'Your code')}</div><div style="margin-top:6px;font-size:30px;font-weight:bold;letter-spacing:.12em;color:{{color}};font-family:Consolas,Menlo,monospace">{{promo_code}}</div><div style="margin-top:6px;font-size:13px;color:#4a5b70">${esc(b || 'Enter it at checkout')}</div></td></tr></table>`);
         else if (kind === 'divider') out.push('<hr style="border:0;border-top:1px solid #dbe5f0;margin:26px 0">');
         else if (kind === 'signature') out.push(`<p style="margin:26px 0 0;color:#4a5b70">${esc(a || 'Thanks,')}<br><b style="color:#0e1b2b">The {{project}} team</b></p>`);
@@ -230,7 +235,7 @@
 
     templates() {
       const p = P(); let t = p.templates.find(x => x.id === state.template) || p.templates[0];
-      return `<div class="a-head"><div><h2>Email templates</h2><p>Write in Markdown; the preview shows the finished email with your logo and footer.</p></div>
+      return `<div class="a-head"><div><h2>Email templates</h2><p>Type your message like in any editor; the preview shows the finished email with your logo and footer.</p></div>
         <div class="btns"><button class="btn sm primary" id="new-tpl">New template</button></div></div>
       <div class="split">
         <div class="card tlist">${p.templates.map(x => `<button data-tpl="${x.id}" class="${t && x.id === t.id ? 'on' : ''}">${esc(x.name)}<small>${esc(x.subject)}</small></button>`).join('') || '<p class="empty">No templates.</p>'}</div>
@@ -238,10 +243,7 @@
           <form class="card stack" id="tpl-form" data-id="${t.id}">
             <label class="f"><span>Template name</span><input id="t-name" value="${esc(t.name)}" maxlength="80"></label>
             <label class="f"><span>Subject</span><input id="t-subject" value="${esc(t.subject)}" maxlength="200"></label>
-            <div class="f"><span>Format</span><div class="vars tools">${TOOLS.map(([l, t], i) => `<button type="button" data-tool="${i}" title="${t}" aria-label="${t}">${l}</button>`).join('')}${['name', 'promo_code'].map(v => `<button type="button" data-var="${v}" class="fld">{{${v}}}</button>`).join('')}</div></div>
-            <div class="f"><span>Add a block</span><div class="vars blocks">${Object.keys(BLOCKS).map(k => `<button type="button" data-block="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
-            <label class="f"><span>Message</span><textarea id="t-body" rows="16" spellcheck="true">${esc(t.body)}</textarea></label>
-            <p class="hint-s">Markdown: <span class="code"># Heading</span> · <span class="code">**bold**</span> · <span class="code">*italic*</span> · <span class="code">- list</span> · <span class="code">> note</span> · <span class="code">[link](https://…)</span></p>
+            ${editorHtml('t-body', t.body)}
             <div class="row-f"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="dup-tpl">Duplicate</button><button class="btn danger" type="button" id="del-tpl">Delete</button><button class="btn" type="button" id="use-tpl">Use in Send email</button></div>
             <p class="hint-s">Updated ${day(t.updated_at)}</p>
           </form>
@@ -294,9 +296,7 @@
           <label class="f"><span>Start from a template</span><select id="m-tpl"><option value="">Blank</option>${p.templates.map(t => `<option value="${t.id}"${String(draft.template) === String(t.id) ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
           <label class="f"><span>Subject</span><input id="m-subject" value="${esc(draft.subject || '')}" maxlength="200" required></label>
           <label class="f"><span>Promo code for {{promo_code}} (optional)</span><select id="m-promo"><option value="">None</option>${p.promos.filter(x => x.status === 'active').map(x => `<option${draft.promo === x.code ? ' selected' : ''}>${esc(x.code)}</option>`).join('')}</select></label>
-          <div class="f"><span>Format</span><div class="vars tools">${TOOLS.map(([l, t], i) => `<button type="button" data-tool="${i}" title="${t}" aria-label="${t}">${l}</button>`).join('')}${['name', 'promo_code'].map(v => `<button type="button" data-var="${v}" class="fld">{{${v}}}</button>`).join('')}</div></div>
-          <div class="f"><span>Add a block</span><div class="vars blocks">${Object.keys(BLOCKS).map(k => `<button type="button" data-block="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
-          <label class="f"><span>Message</span><textarea id="m-body" rows="14" spellcheck="true">${esc(draft.body || '')}</textarea></label>
+          ${editorHtml('m-body', draft.body || '')}
           <div class="row-f"><label class="f grow"><span>Send a test to</span><input type="email" id="m-test" placeholder="you@company.com" value="${esc(draft.test || '')}"></label><button class="btn" type="button" id="send-test">Send test</button></div>
           <div class="row-f"><button class="btn primary" type="submit">Send to ${active} subscriber${active === 1 ? '' : 's'}</button></div>
         </form>
@@ -318,20 +318,148 @@
     const draw = () => { const v = sampleVars(getPromo()); subj.textContent = 'Subject: ' + fill(getSubject(), v); frame.srcdoc = emailHtml(getBody(), v); };
     draw(); return draw;
   }
-  // Format buttons wrap the selection (or a placeholder); blocks go on their own line.
-  function wireTools(scope, body, target) {
-    scope.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
-      const [, , pre, post, ph] = TOOLS[b.dataset.tool], s0 = body.selectionStart, e0 = body.selectionEnd, sel = body.value.slice(s0, e0) || ph;
-      const lineStart = !post && s0 > 0 && body.value[s0 - 1] !== '\n' ? '\n' : '';
-      body.setRangeText(lineStart + pre + sel + post, s0, e0, 'end');
-      const end = body.selectionEnd - post.length; body.focus(); body.setSelectionRange(end - sel.length, end);
-      body.dispatchEvent(new Event('input', { bubbles: true }));
+  // ---------- The message editor ----------
+  // What you see is what you get; underneath, the message is kept as Markdown in the hidden textarea.
+  const blockLabel = md => {
+    const m = md.match(/^\[\[\s*(\w+)\s*(.*?)\]\]$/) || [], kind = (m[1] || '').toLowerCase(), [a = '', b = ''] = (m[2] || '').split('|').map(x => x.trim());
+    if (kind === 'button') return `<span class="b-btn">${esc(a || 'Open')}</span><span class="b-meta">${esc(b || '{{site_url}}')}</span>`;
+    if (kind === 'promo') return `<span class="b-promo"><small>${esc(a || 'Your code')}</small>PROMO-CODE<small>${esc(b || 'Enter it at checkout')}</small></span>`;
+    if (kind === 'divider') return '<span class="b-hr"></span>';
+    if (kind === 'signature') return `<span class="b-sig">${esc(a || 'Thanks,')}<br><b>The ${esc(P().name)} team</b></span>`;
+    if (kind === 'image') return `<span class="b-img">${/^https?:/.test(a) ? `<img src="${esc(a)}" alt="">` : ''}<span class="b-meta">Picture: ${esc(b || a || 'no address yet')}</span></span>`;
+    return esc(md);
+  };
+  const blockEl = md => `<div class="blk" contenteditable="false" data-md="${esc(md)}">${blockLabel(md)}<span class="blk-acts"><button type="button" data-blk="edit" title="Edit">Edit</button><button type="button" data-blk="del" title="Remove" aria-label="Remove">×</button></span></div>`;
+  const editInline = t => esc(t)
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, x, u) => `<a href="${u}">${x}</a>`)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<i>$2</i>');
+  function mdToEdit(src) {
+    if (/^\s*</.test(src)) return `<p>${esc(src)}</p>`;
+    const out = []; let list = null, para = [];
+    const fp = () => { if (para.length) out.push(`<p>${para.map(editInline).join('<br>')}</p>`); para = []; };
+    const fl = () => { if (list) out.push(`<${list.t}>${list.items.map(i => `<li>${editInline(i)}</li>`).join('')}</${list.t}>`); list = null; };
+    for (const raw of String(src).replace(/\r/g, '').split('\n')) {
+      const t = raw.trim(); let m;
+      if (!t) { fp(); fl(); continue; }
+      if (/^\[\[.*\]\]$/.test(t)) { fp(); fl(); out.push(blockEl(t)); continue; }
+      if ((m = t.match(/^(#{1,3})\s+(.*)$/))) { fp(); fl(); out.push(`<h${m[1].length}>${editInline(m[2])}</h${m[1].length}>`); continue; }
+      if ((m = t.match(/^>\s?(.*)$/))) { fp(); fl(); out.push(`<blockquote>${editInline(m[1])}</blockquote>`); continue; }
+      if ((m = t.match(/^(?:[-*]|(\d+)[.)])\s+(.*)$/))) { fp(); const tag = m[1] ? 'ol' : 'ul'; if (list && list.t !== tag) fl(); (list ||= { t: tag, items: [] }).items.push(m[2]); continue; }
+      fl(); para.push(t);
+    }
+    fp(); fl();
+    return out.join('') || '<p><br></p>';
+  }
+  function editToMd(root) {
+    const inl = n => {
+      if (n.nodeType === 3) return n.nodeValue.replace(/\u00a0/g, ' ');
+      if (n.nodeType !== 1) return '';
+      const inner = [...n.childNodes].map(inl).join(''), tag = n.tagName;
+      if (tag === 'BR') return '\n';
+      if (!inner.trim()) return inner;
+      if (tag === 'B' || tag === 'STRONG' || (tag === 'SPAN' && /bold|[6-9]00/.test(n.style.fontWeight))) return `**${inner}**`;
+      if (tag === 'I' || tag === 'EM') return `*${inner}*`;
+      if (tag === 'A') return `[${inner}](${n.getAttribute('href') || ''})`;
+      if (tag === 'DIV' || tag === 'P') return '\n' + inner + '\n';
+      return inner;
+    };
+    const line = n => inl(n).replace(/\n{2,}/g, '\n').replace(/^\n+|\n+$/g, '').split('\n').map(x => x.trim()).join('\n');
+    const out = [];
+    for (const n of root.childNodes) {
+      if (n.nodeType === 3) { if (n.nodeValue.trim()) out.push(n.nodeValue.trim()); continue; }
+      if (n.nodeType !== 1) continue;
+      const tag = n.tagName;
+      if (n.classList.contains('blk')) out.push(n.dataset.md);
+      else if (/^H[1-6]$/.test(tag)) { const t = line(n).replace(/\*\*/g, ''); if (t) out.push('#'.repeat(Math.min(3, +tag[1])) + ' ' + t.replace(/\n/g, ' ')); }
+      else if (tag === 'UL' || tag === 'OL') { const items = [...n.children].map((li, i) => (tag === 'OL' ? `${i + 1}. ` : '- ') + line(li).replace(/\n/g, ' ')).filter(x => !/^(- |\d+\. )$/.test(x)); if (items.length) out.push(items.join('\n')); }
+      else if (tag === 'BLOCKQUOTE') { const t = line(n); if (t) out.push('> ' + t.replace(/\n/g, ' ')); }
+      else if (tag === 'HR') out.push('[[divider]]');
+      else { const t = line(n); if (t) out.push(t); }
+    }
+    return out.join('\n\n');
+  }
+  // A small form for the parts that need details: button text and link, picture address, link address.
+  function askFields(title, fields) {
+    const d = $('#fields'); $('#f-title').textContent = title;
+    $('#f-body').innerHTML = fields.map(([k, label, v, ph]) => `<label class="f"><span>${label}</span><input name="${k}" value="${esc(v || '')}" placeholder="${esc(ph || '')}"></label>`).join('');
+    return new Promise(res => {
+      d.onclose = () => res(d.returnValue === 'yes' ? Object.fromEntries(fields.map(([k]) => [k, d.querySelector(`[name=${k}]`).value.trim()])) : null);
+      d.returnValue = ''; d.showModal(); d.querySelector('input')?.focus();
+    });
+  }
+  const BLOCK_FORMS = {
+    button: (a, b) => askFields('Button', [['a', 'Button text', a || 'Open the app'], ['b', 'Link', b || '{{site_url}}', 'https://… (or {{site_url}} for your website)']]),
+    promo: (a, b) => askFields('Promo code box', [['a', 'Small heading', a || 'Your code'], ['b', 'Note under the code', b || 'Enter it at checkout']]),
+    image: (a, b) => askFields('Picture', [['a', 'Picture address', a, 'https://…/picture.png'], ['b', 'Describe the picture', b, 'For people who can\'t see images']]),
+  };
+  function richEditor(scope, src) {
+    const wrap = src.closest('.rte-wrap'), ed = wrap.querySelector('.rte'), hint = wrap.querySelector('.rte-hint'), modeBtn = wrap.querySelector('[data-mode]');
+    let range = null;
+    const sync = () => { src.value = editToMd(ed); src.dispatchEvent(new Event('input', { bubbles: true })); };
+    const load = () => { ed.innerHTML = mdToEdit(src.value); };
+    src.reload = load; load();
+    try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
+    ed.addEventListener('input', sync);
+    ed.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); });
+    const keep = () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) range = s.getRangeAt(0).cloneRange(); };
+    document.addEventListener('selectionchange', keep);
+    const restore = () => { ed.focus(); if (range) { const s = getSelection(); s.removeAllRanges(); s.addRange(range); } };
+    const topOf = node => { while (node && node.parentNode !== ed) node = node.parentNode; return node; };
+    const blockAt = () => { const s = getSelection(); return s.rangeCount && ed.contains(s.anchorNode) ? topOf(s.anchorNode) : null; };
+    const wrapped = tag => { let n = getSelection().anchorNode; while (n && n !== ed) { if (n.nodeName === tag) return true; n = n.parentNode; } return false; };
+    const insertBlock = md => {
+      const at = range && ed.contains(range.startContainer) ? topOf(range.startContainer) : null, tmp = document.createElement('div');
+      tmp.innerHTML = blockEl(md); const el = tmp.firstChild;
+      if (at && at.textContent.trim() === '' && !at.classList?.contains('blk')) at.replaceWith(el); else if (at) at.after(el); else ed.append(el);
+      if (!el.nextSibling || el.nextSibling.classList?.contains('blk')) { const p = document.createElement('p'); p.innerHTML = '<br>'; el.after(p); }
+      const r = document.createRange(); r.setStart(el.nextSibling, 0); r.collapse(true); range = r; restore(); sync();
+    };
+    wrap.querySelectorAll('.rte-bar button, .rte-blocks button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
+    wrap.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', async () => {
+      restore(); const c = b.dataset.cmd;
+      if (c === 'bold' || c === 'italic') document.execCommand(c);
+      else if (c === 'heading') document.execCommand('formatBlock', false, /^H\d$/.test(blockAt()?.nodeName || '') ? 'p' : 'h2');
+      else if (c === 'list') document.execCommand('insertUnorderedList');
+      else if (c === 'text-quote') document.execCommand('formatBlock', false, wrapped('BLOCKQUOTE') ? 'p' : 'blockquote');
+      else if (c === 'link') {
+        const saved = range, text = saved ? saved.toString() : '';
+        const v = await askFields('Link', [['a', 'Text', text, 'What people click'], ['b', 'Address', 'https://', 'https://…']]);
+        await new Promise(r => setTimeout(r)); range = saved; restore();
+        if (v && v.b && v.b !== 'https://') document.execCommand('insertHTML', false, `<a href="${esc(v.b)}">${esc(v.a || v.b)}</a>`);
+      }
+      sync(); refreshBar();
     }));
-    scope.querySelectorAll('[data-block]').forEach(b => b.addEventListener('click', () => {
-      const at = body.selectionStart, before = body.value.slice(0, at);
-      insertAtCursor(body, (before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : '') + BLOCKS[b.dataset.block] + '\n\n');
+    wrap.querySelectorAll('[data-var]').forEach(b => b.addEventListener('click', () => { restore(); document.execCommand('insertText', false, `{{${b.dataset.var}}}`); sync(); }));
+    wrap.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', async () => {
+      const k = b.dataset.add, saved = range;
+      if (k === 'divider') return insertBlock('[[divider]]');
+      if (k === 'signature') return insertBlock('[[signature]]');
+      const v = await BLOCK_FORMS[k](); await new Promise(r => setTimeout(r)); range = saved;
+      if (v) insertBlock(`[[${k} ${v.a}${v.b ? ' | ' + v.b : ''}]]`.replace(/\s+\]\]$/, ']]'));
     }));
-    scope.querySelectorAll('.fld[data-var]').forEach(b => b.addEventListener('click', () => insertAtCursor(target(), `{{${b.dataset.var}}}`)));
+    ed.addEventListener('click', async e => {
+      const act = e.target.closest('[data-blk]'); if (!act) return;
+      const blk = act.closest('.blk');
+      if (act.dataset.blk === 'del') { blk.remove(); sync(); return; }
+      const m = blk.dataset.md.match(/^\[\[\s*(\w+)\s*(.*?)\]\]$/), k = m[1].toLowerCase(), [a = '', bb = ''] = m[2].split('|').map(x => x.trim());
+      if (!BLOCK_FORMS[k]) { toast('Nothing to change here: remove it or add a new one.'); return; }
+      const v = await BLOCK_FORMS[k](a, bb); if (!v) return;
+      const tmp = document.createElement('div'); tmp.innerHTML = blockEl(`[[${k} ${v.a}${v.b ? ' | ' + v.b : ''}]]`); blk.replaceWith(tmp.firstChild); sync();
+    });
+    // Which format buttons are active where the cursor is
+    const refreshBar = () => {
+      if (!ed.contains(getSelection().anchorNode)) return;
+      const on = { bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic'), heading: /^H\d$/.test(blockAt()?.nodeName || ''), list: wrapped('UL'), 'text-quote': wrapped('BLOCKQUOTE'), link: wrapped('A') };
+      wrap.querySelectorAll('[data-cmd]').forEach(b => b.classList.toggle('on', !!on[b.dataset.cmd]));
+    };
+    document.addEventListener('selectionchange', refreshBar);
+    // Power users can switch to the Markdown underneath
+    modeBtn.addEventListener('click', () => {
+      const text = src.hidden; src.hidden = !text; hint.hidden = !text; ed.hidden = text;
+      wrap.querySelector('.rte-bar').hidden = text; wrap.querySelector('.rte-blocks').hidden = text;
+      modeBtn.textContent = text ? 'Back to the editor' : 'Edit as text';
+      if (!text) load(); else src.focus();
+    });
   }
   function insertAtCursor(el, text) {
     const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? s;
@@ -367,15 +495,14 @@
     },
     templates() {
       const p = P();
-      $('#new-tpl').addEventListener('click', () => { const t = { id: nid(), name: 'New template', subject: '', body: '<p>Hi {{name}},</p>\n<p></p>', updated_at: new Date().toISOString() }; p.templates.push(t); save(); setState({ template: t.id }); });
+      $('#new-tpl').addEventListener('click', () => { const t = { id: nid(), name: 'New template', subject: '', body: 'Hi {{name}},\n\n[[signature]]', updated_at: new Date().toISOString() }; p.templates.push(t); save(); setState({ template: t.id }); });
       main.querySelectorAll('[data-tpl]').forEach(b => b.addEventListener('click', () => setState({ template: Number(b.dataset.tpl) })));
       const form = $('#tpl-form'); if (!form) return;
       const t = p.templates.find(x => x.id === Number(form.dataset.id));
       const draw = livePreview(() => $('#t-subject').value, () => $('#t-body').value);
       form.addEventListener('input', draw);
-      let last = $('#t-body'); form.addEventListener('focusin', e => { if (e.target.matches('#t-subject,#t-body')) last = e.target; });
 
-      wireTools(form, $('#t-body'), () => last);
+      richEditor(form, $('#t-body'));
       form.addEventListener('submit', e => { e.preventDefault(); Object.assign(t, { name: $('#t-name').value.trim() || 'Untitled', subject: $('#t-subject').value, body: $('#t-body').value, updated_at: new Date().toISOString() }); save(); render(); toast('Template saved.'); });
       $('#dup-tpl').addEventListener('click', () => { const c = { ...t, id: nid(), name: t.name + ' (copy)', updated_at: new Date().toISOString() }; p.templates.push(c); save(); setState({ template: c.id }); toast('Duplicated.'); });
       $('#del-tpl').addEventListener('click', async () => { if (await confirmBox('Delete template?', `"${t.name}" will be deleted.`, 'Delete')) { p.templates = p.templates.filter(x => x.id !== t.id); save(); setState({ template: null }); toast('Deleted.'); } });
@@ -411,8 +538,8 @@
       const keepDraft = () => { state.draft = { ...(state.draft || {}), [state.project]: { template: $('#m-tpl').value, subject: $('#m-subject').value, body: $('#m-body').value, promo: $('#m-promo').value, test: $('#m-test').value } }; try { sessionStorage.setItem('admin-ui', JSON.stringify(state)); } catch (e) {} };
       const draw = livePreview(() => $('#m-subject').value, () => $('#m-body').value, () => $('#m-promo').value);
       $('#send-form').addEventListener('input', () => { draw(); keepDraft(); });
-      wireTools($('#send-form'), $('#m-body'), () => $('#m-body'));
-      $('#m-tpl').addEventListener('change', () => { const t = p.templates.find(x => String(x.id) === $('#m-tpl').value); if (t) { $('#m-subject').value = t.subject; $('#m-body').value = t.body; } draw(); keepDraft(); });
+      richEditor($('#send-form'), $('#m-body'));
+      $('#m-tpl').addEventListener('change', () => { const t = p.templates.find(x => String(x.id) === $('#m-tpl').value); if (t) { $('#m-subject').value = t.subject; $('#m-body').value = t.body; $('#m-body').reload(); } draw(); keepDraft(); });
       const check = () => { if (!$('#m-subject').value.trim() || !$('#m-body').value.trim()) { toast('Add a subject and a message.'); return false; } if (/\{\{\s*promo_code\s*\}\}|\[\[\s*promo/.test($('#m-subject').value + $('#m-body').value) && !$('#m-promo').value) { toast('This message uses {{promo_code}}: pick a code.'); return false; } return true; };
       $('#send-test').addEventListener('click', () => { if (!check()) return; if (!okEmail($('#m-test').value.trim())) return toast('Enter a valid test address.'); toast(`Preview: a test would go to ${$('#m-test').value.trim()}. Sending isn't connected yet.`); });
       $('#send-form').addEventListener('submit', async e => {
