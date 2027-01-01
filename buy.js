@@ -13,22 +13,29 @@
   const update = () => {
     const plan = radios.find(r => r.checked).value;
     document.querySelectorAll('.choice').forEach(c => c.classList.toggle('on', c.dataset.plan === plan));
-    const n = plan === 'business' ? Number(devices.value) : 1, unit = P[plan], total = unit * n;
+    const yearly = document.documentElement.dataset.billing === 'annual';
+    const n = plan === 'business' ? Number(devices.value) : 1, unit = yearly ? P.annual[plan] : P[plan], total = unit * n, suffix = yearly ? '/yr' : '/mo';
+    $('cart-billing').textContent = yearly ? `Yearly (save ${P.off}%)` : 'Monthly';
+    $('cart-fine').textContent = yearly ? 'Billed once a year.' : 'Billed monthly.';
+    $('cart-save-line').hidden = !yearly;
+    if (yearly) $('cart-save').textContent = '−' + money(P[plan] * 12 * n - total);
     $('cart-name').textContent = 'Seamless PDF App ' + (plan === 'business' ? 'Business' : 'Individual');
     $('cart-devices').textContent = plan === 'business' ? n + ' devices' : 'Up to 2 devices';
-    $('cart-unit').textContent = money(unit) + '/mo';
+    $('cart-unit').textContent = money(unit) + suffix;
     $('cart-per').textContent = plan === 'business' ? 'per device' : '';
     for (const id of ['cart-sub', 'cart-total']) {
-      const el = $(id); el.textContent = money(total) + '/mo';
+      const el = $(id); el.textContent = money(total) + suffix;
       el.animate && el.animate([{ opacity: .35, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 373, easing: 'cubic-bezier(.19,.73,.21,1)' });
     }
     const u = new URL(location.href); u.searchParams.set('plan', plan);
     plan === 'business' ? u.searchParams.set('devices', n) : u.searchParams.delete('devices');
+    yearly ? u.searchParams.set('billing', 'annual') : u.searchParams.delete('billing');
     try { history.replaceState(null, '', u); } catch (e) {}
   };
   radios.forEach(r => r.addEventListener('change', update));
   devices.addEventListener('change', () => { radios.find(r => r.value === 'business').checked = true; update(); });
   devices.addEventListener('click', ev => ev.stopPropagation());
+  document.addEventListener('billing', update);
   update();
 
   $('step-email').addEventListener('submit', ev => {

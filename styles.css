@@ -47,7 +47,7 @@ a{color:inherit;text-decoration:none}
 .links a{font-size:14px;color:var(--muted);transition:color 173ms ease}
 .links a:hover{color:var(--ink)}
 
-.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 18px;border:1px solid var(--edge);border-radius:4px;font-size:15px;font-weight:500;background:var(--bg);color:var(--ink);transition:background 163ms,border-color 163ms,color 163ms,transform 211ms cubic-bezier(.3,.7,.2,1)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 22px;border:1px solid var(--edge);border-radius:999px;font-size:15px;font-weight:500;background:var(--bg);color:var(--ink);transition:background 163ms,border-color 163ms,color 163ms,transform 211ms cubic-bezier(.3,.7,.2,1)}
 .btn:hover{background:var(--soft);transform:translateY(-1px)}
 .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
 .btn.primary:hover{background:var(--blue-d);border-color:var(--blue-d)}
@@ -300,3 +300,24 @@ a.chip:hover{border-color:var(--blue);color:var(--blue)}
   .scrolled .theme svg{width:17px;height:17px}
   .scrolled .nav .btn.small{height:36px;padding:0 14px;font-size:14px}
 }
+
+/* ---------- Monthly / yearly switch ---------- */
+.billing{display:inline-flex;gap:4px;padding:4px;margin-top:22px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.billing label{cursor:pointer}
+.billing input{position:absolute;opacity:0;pointer-events:none}
+.billing span{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 18px;border-radius:999px;font-size:15px;font-weight:500;color:var(--muted);transition:background 263ms cubic-bezier(.3,.7,.2,1),color 211ms}
+.billing em{font-style:normal;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(20,160,90,.12);color:#0F7A43}
+:root[data-theme=dark] .billing em{color:#5FD39A}
+.billing input:checked+span{background:var(--blue);color:#fff}
+.billing input:checked+span em{background:rgba(255,255,255,.2);color:#fff}
+.billing input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.billed .y{display:none}
+:root[data-billing=annual] .billed .y{display:flex}
+:root[data-billing=annual] .billed .m{display:none}
+:root[data-billing=annual] .billed p.y-note{display:block}
+.y-note{color:#0F7A43;font-size:14px;font-weight:500;margin:-2px 0 6px}
+:root[data-theme=dark] .y-note{color:#5FD39A}
+.billed .price.y b{animation:pop 411ms cubic-bezier(.19,.73,.21,1)}
+@keyframes pop{from{opacity:.2;transform:translateY(6px)}to{opacity:1;transform:none}}
+.cart-line.save{color:#0F7A43}
+:root[data-theme=dark] .cart-line.save{color:#5FD39A}

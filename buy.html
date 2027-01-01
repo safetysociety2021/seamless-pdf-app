@@ -29,7 +29,7 @@
 <link rel="manifest" href="site.webmanifest">
 <link rel="preload" href="assets/fonts/inter-tight-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{const t=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=abadb8d5">
+<link rel="stylesheet" href="styles.css?v=74408116">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","@id":"https://safetysociety2021.github.io/seamless-pdf-app/#org","name":"Safety Society","url":"https://safetysociety2021.github.io/seamless-pdf-app/","logo":"https://safetysociety2021.github.io/seamless-pdf-app/assets/img/icon-512.png"}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Seamless PDF App","item":"https://safetysociety2021.github.io/seamless-pdf-app/"},{"@type":"ListItem","position":2,"name":"Buy","item":"https://safetysociety2021.github.io/seamless-pdf-app/buy"}]}</script>
 
@@ -50,19 +50,23 @@
     <div class="mono">Buy</div>
     <h1 class="h1-guide">Choose your plan.</h1>
     <p class="sub">Every plan includes every feature and automatic updates on Windows, macOS and Linux.</p>
+    <div class="billing" role="radiogroup" aria-label="Billing">
+      <label><input type="radio" name="bill" value="monthly" checked><span>Monthly</span></label>
+      <label><input type="radio" name="bill" value="annual"><span>Yearly <em>Save 10%</em></span></label>
+    </div>
   </section>
 
-  <section class="plans pick lt" id="choose">
+  <section class="plans pick lt billed" id="choose" data-for="bill">
     <label class="plan choice" data-plan="individual">
       <input type="radio" name="plan" value="individual">
       <div class="row"><span class="mono">Individual</span><span class="tick" aria-hidden="true"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span></div>
-      <div class="price"><b>$9.99</b><span>/ month</span></div>
+      <div class="price m"><b>$9.99</b><span>/ month</span></div><div class="price y"><b>$107.89</b><span>/ year</span></div><p class="y-note y">$8.99 a month, billed yearly. You save 10%.</p>
       <p class="for">One person, up to 2 devices.</p>
     </label>
     <label class="plan choice ll" data-plan="business">
       <input type="radio" name="plan" value="business">
       <div class="row"><span class="mono">Business</span><span class="tick" aria-hidden="true"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg></span></div>
-      <div class="price"><b>$11.99</b><span>/ month per device</span></div>
+      <div class="price m"><b>$11.99</b><span>/ month per device</span></div><div class="price y"><b>$129.49</b><span>/ year per device</span></div><p class="y-note y">$10.79 a month, billed yearly. You save 10%.</p>
       <p class="for">For 3 or more devices.</p>
       <div class="field">
         <span class="label">Devices</span>
@@ -92,16 +96,17 @@
 
     <aside class="cart ll" aria-live="polite">
       <h3>Your cart</h3>
-      <div class="cart-line"><span>Billing</span><b>Monthly</b></div>
+      <div class="cart-line"><span>Billing</span><b id="cart-billing">Monthly</b></div>
       <div class="cart-item">
         <span class="cart-logo"><svg width="26" height="26" viewBox="0 0 1024 1024" fill="none" stroke="currentColor" stroke-width="78" stroke-linejoin="miter" stroke-linecap="butt" aria-hidden="true"><path d="M819 352 L819 262 L512 150 L205 262 L205 350 L842 532 Q812 770 512 890 Q226 782 205 560"/></svg></span>
         <div class="cart-info"><b id="cart-name">Seamless PDF App Individual</b><span id="cart-devices">Up to 2 devices</span></div>
         <div class="cart-price"><b id="cart-unit">$9.99/mo</b><span id="cart-per"></span></div>
       </div>
+      <div class="cart-line save" id="cart-save-line" hidden><span>Yearly discount (10%)</span><b id="cart-save"></b></div>
       <div class="cart-line"><span>Subtotal</span><b id="cart-sub">$9.99/mo</b></div>
       <div class="cart-line muted"><span>Tax</span><span>Calculated at payment</span></div>
       <div class="cart-total"><span>Total</span><b id="cart-total">$9.99/mo</b></div>
-      <p class="fine">Billed monthly. <a href="cancel">Cancel any time</a>.</p>
+      <p class="fine"><span id="cart-fine">Billed monthly.</span> <a href="cancel">Cancel any time</a>.</p>
     </aside>
   </section>
 </main>
@@ -127,8 +132,8 @@
     <span class="copy">© 2026 Safety Society</span>
   </div>
 </footer>
-<script>window.PRICES={individual:9.99,business:11.99};</script>
-<script src="site.js?v=a54ff921" defer></script>
-<script src="buy.js?v=482f616b" defer></script>
+<script>window.PRICES={individual:9.99,business:11.99,annual:{individual:107.89,business:129.49},off:10};</script>
+<script src="site.js?v=7b877325" defer></script>
+<script src="buy.js?v=9f1cdb18" defer></script>
 </body>
 </html>

@@ -121,6 +121,21 @@
     } catch (e) { msg.classList.add('err'); msg.textContent = "Couldn't send right now. Please try again."; }
   });
 
+  // Monthly / yearly switch: shows the matching prices and carries the choice to the buy page.
+  const bills = document.querySelectorAll('.billing input');
+  const setBilling = v => {
+    root.dataset.billing = v;
+    bills.forEach(i => { i.checked = i.value === v; });
+    document.querySelectorAll('a[data-buy]').forEach(a => {
+      const u = new URL(a.getAttribute('href'), location.href);
+      v === 'annual' ? u.searchParams.set('billing', 'annual') : u.searchParams.delete('billing');
+      a.setAttribute('href', u.pathname.split('/').pop() + u.search);
+    });
+    document.dispatchEvent(new CustomEvent('billing', { detail: v }));
+  };
+  bills.forEach(i => i.addEventListener('change', () => i.checked && setBilling(i.value)));
+  if (bills.length) setBilling(new URLSearchParams(location.search).get('billing') === 'annual' ? 'annual' : 'monthly');
+
   // Clips play only while on screen (still for people who ask for reduced motion).
   const videos = document.querySelectorAll('.show-clip video');
   if (still) { videos.forEach(v => { v.controls = true; v.preload = 'metadata'; }); return; }

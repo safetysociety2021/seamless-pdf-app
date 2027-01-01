@@ -9,22 +9,78 @@
   const nid = () => Date.now() + Math.floor(Math.random() * 1e6);
 
   // ---------- Data ----------
-  // Building blocks for messages: inline styles only, so they look the same in Gmail, Outlook and Apple Mail.
-  // {{color}} becomes the project's brand colour when the email is built.
+  // ---------- Messages are written in Markdown ----------
+  // Plain Markdown for text, plus one-line blocks for the designed parts:
+  //   [[button Open the app | https://...]]   [[promo]]   [[divider]]   [[signature]]   [[image https://... | description]]
+  // A "- " list becomes a list with check marks; "> " becomes a highlighted note. Old HTML messages still work.
   const BLOCKS = {
-    Heading: '<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">Your headline here</h1>',
-    Button: '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td style="border-radius:8px;background:{{color}}"><a href="{{site_url}}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px">Open the app</a></td></tr></table>',
-    'Promo box': '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td align="center" style="padding:22px;border:2px dashed {{color}};border-radius:12px;background:#f4f8fc"><div style="font-size:12px;letter-spacing:.14em;color:#4a5b70;text-transform:uppercase">Your code</div><div style="margin-top:6px;font-size:30px;font-weight:bold;letter-spacing:.12em;color:{{color}};font-family:Consolas,Menlo,monospace">{{promo_code}}</div><div style="margin-top:6px;font-size:13px;color:#4a5b70">Enter it at checkout</div></td></tr></table>',
-    'Feature list': '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0">' + ['First thing that got better', 'Second thing that got better', 'Third thing that got better'].map(t => `<tr><td width="30" valign="top" style="padding:6px 0;color:{{color}};font-size:18px;font-weight:bold">&#10003;</td><td style="padding:6px 0;font-size:16px;color:#0e1b2b">${t}</td></tr>`).join('') + '</table>',
-    Divider: '<hr style="border:0;border-top:1px solid #dbe5f0;margin:26px 0">',
-    Image: '<img src="https://example.com/picture.png" width="536" alt="Describe the picture" style="display:block;width:100%;max-width:536px;height:auto;border-radius:8px;margin:18px 0">',
-    Signature: '<p style="margin:26px 0 0;color:#4a5b70">Thanks,<br><b style="color:#0e1b2b">The {{project}} team</b></p>',
+    Button: '[[button Open the app | {{site_url}}]]',
+    'Promo code box': '[[promo]]',
+    Divider: '[[divider]]',
+    Image: '[[image https://example.com/picture.png | Describe the picture]]',
+    Signature: '[[signature]]',
   };
+  const ICON = {"bold": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8\" /></svg>", "italic": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><line x1=\"19\" x2=\"10\" y1=\"4\" y2=\"4\" /> <line x1=\"14\" x2=\"5\" y1=\"20\" y2=\"20\" /> <line x1=\"15\" x2=\"9\" y1=\"4\" y2=\"20\" /></svg>", "heading": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 20V4\" /> <path d=\"M6 12h12\" /> <path d=\"M6 20V4\" /></svg>", "list": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 5h.01\" /> <path d=\"M3 12h.01\" /> <path d=\"M3 19h.01\" /> <path d=\"M8 5h13\" /> <path d=\"M8 12h13\" /> <path d=\"M8 19h13\" /></svg>", "text-quote": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17 5H3\" /> <path d=\"M21 12H8\" /> <path d=\"M21 19H8\" /> <path d=\"M3 12v7\" /></svg>", "link": "<svg class=\"i\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13\" /> <path d=\"m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11\" /> <path d=\"m9 15 6-6\" /></svg>"};
+  const TOOLS = [
+    // Icons: Lucide (ISC), see website/icons.
+    [ICON.bold, 'Bold', '**', '**', 'bold text'], [ICON.italic, 'Italic', '*', '*', 'italic text'], [ICON.heading, 'Heading', '# ', '', 'Heading'],
+    [ICON.list, 'List', '- ', '', 'List item'], [ICON['text-quote'], 'Highlighted note', '> ', '', 'Something worth noticing'], [ICON.link, 'Link', '[', '](https://)', 'link text'],
+  ];
+  const safeUrl = u => /^(https?:|mailto:|\{\{)/i.test(u.trim()) ? u.trim() : '#';
+  function inline(t) {
+    return esc(t)
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, txt, u) => `<a href="${esc(safeUrl(u.replace(/&amp;/g, '&')))}" style="color:{{color}};font-weight:bold">${txt}</a>`)
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<i>$2</i>').replace(/(^|\W)_(?!\s)(.+?)_(?=\W|$)/g, '$1<i>$2</i>');
+  }
+  function markdown(src) {
+    if (/^\s*</.test(src)) return src; // a message written in HTML before Markdown came in
+    const out = [], lines = String(src).replace(/\r/g, '').split('\n');
+    let para = [], list = null;
+    const flushPara = () => { if (para.length) out.push(`<p style="margin:0 0 16px">${para.map(inline).join('<br>')}</p>`); para = []; };
+    const flushList = () => {
+      if (!list) return;
+      out.push(list.ordered
+        ? `<ol style="margin:0 0 16px;padding-left:22px">${list.items.map(i => `<li style="margin:4px 0">${inline(i)}</li>`).join('')}</ol>`
+        : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 16px">${list.items.map(i => `<tr><td width="28" valign="top" style="padding:5px 0;color:{{color}};font-size:17px;font-weight:bold">&#10003;</td><td style="padding:5px 0;font-size:16px;color:#22324a">${inline(i)}</td></tr>`).join('')}</table>`);
+      list = null;
+    };
+    const flush = () => { flushPara(); flushList(); };
+    for (const raw of lines) {
+      const line = raw.trimEnd(), t = line.trim();
+      let m;
+      if (!t) { flush(); continue; }
+      if ((m = t.match(/^\[\[\s*(\w+)\s*(.*?)\]\]$/))) {
+        flush();
+        const [a = '', b = ''] = m[2].split('|').map(x => x.trim()), kind = m[1].toLowerCase();
+        if (kind === 'button') out.push(`<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td style="border-radius:999px;background:{{color}}"><a href="${esc(safeUrl(b || '{{site_url}}'))}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px">${esc(a || 'Open')}</a></td></tr></table>`);
+        else if (kind === 'promo') out.push(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td align="center" style="padding:22px;border:2px dashed {{color}};border-radius:12px;background:#f4f8fc"><div style="font-size:12px;letter-spacing:.14em;color:#4a5b70;text-transform:uppercase">${esc(a || 'Your code')}</div><div style="margin-top:6px;font-size:30px;font-weight:bold;letter-spacing:.12em;color:{{color}};font-family:Consolas,Menlo,monospace">{{promo_code}}</div><div style="margin-top:6px;font-size:13px;color:#4a5b70">${esc(b || 'Enter it at checkout')}</div></td></tr></table>`);
+        else if (kind === 'divider') out.push('<hr style="border:0;border-top:1px solid #dbe5f0;margin:26px 0">');
+        else if (kind === 'signature') out.push(`<p style="margin:26px 0 0;color:#4a5b70">${esc(a || 'Thanks,')}<br><b style="color:#0e1b2b">The {{project}} team</b></p>`);
+        else if (kind === 'image') out.push(`<img src="${esc(safeUrl(a))}" width="536" alt="${esc(b)}" style="display:block;width:100%;max-width:536px;height:auto;border-radius:8px;margin:18px 0">`);
+        else para.push(t);
+        continue;
+      }
+      if ((m = t.match(/^(#{1,3})\s+(.*)$/))) {
+        flush(); const size = [26, 21, 18][m[1].length - 1];
+        out.push(`<h${m[1].length} style="margin:0 0 14px;font-size:${size}px;line-height:1.25;color:#0e1b2b">${inline(m[2])}</h${m[1].length}>`); continue;
+      }
+      if ((m = t.match(/^>\s?(.*)$/))) { flush(); out.push(`<div style="margin:0 0 16px;padding:14px 18px;border-left:4px solid {{color}};background:#f4f8fc;border-radius:6px;color:#22324a">${inline(m[1])}</div>`); continue; }
+      if ((m = t.match(/^(?:[-*]|(\d+)[.)])\s+(.*)$/))) {
+        flushPara(); const ordered = !!m[1];
+        if (list && list.ordered !== ordered) flushList();
+        (list ||= { ordered, items: [] }).items.push(m[2]); continue;
+      }
+      flushList(); para.push(t);
+    }
+    flush();
+    return out.join('\n');
+  }
+
   const SEED_TEMPLATES = name => [
-    { name: 'Welcome', subject: `Welcome to ${name}, {{name}}`, body: `<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">Welcome aboard, {{name}}!</h1>\n<p>Thanks for signing up for ${name} updates. You'll get a short email whenever something new ships: new features, fixes and the occasional discount.</p>\n${BLOCKS.Button.replace('Open the app', 'Visit ' + name)}\n${BLOCKS.Signature}` },
-    { name: 'New release', subject: `What's new in ${name}`, body: `<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">A new version is here</h1>\n<p>Hi {{name}}, here's what changed in the latest update:</p>\n${BLOCKS['Feature list']}\n<p>The app updates itself the next time you open it.</p>\n${BLOCKS.Button.replace('Open the app', "See what's new")}\n${BLOCKS.Signature}` },
-    { name: 'Promo offer', subject: `{{name}}, here's a discount on ${name}`, body: `<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">A discount, just for you</h1>\n<p>Hi {{name}}, use this code at checkout:</p>\n${BLOCKS['Promo box']}\n<p>It's only valid for a limited time, so don't wait too long.</p>\n${BLOCKS.Button.replace('Open the app', 'Use my code')}\n${BLOCKS.Signature}` },
-    { name: 'We miss you', subject: `Come back to ${name}`, body: `<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">We've been busy since you left</h1>\n<p>Hi {{name}}, a lot has improved. Here's a code to make coming back easier:</p>\n${BLOCKS['Promo box']}\n${BLOCKS.Button.replace('Open the app', 'Come back')}\n${BLOCKS.Signature}` },
+    { name: 'Welcome', subject: `Welcome to ${name}, {{name}}`, body: `# Welcome aboard, {{name}}!\n\nThanks for signing up for ${name} updates. You'll get a short email whenever something new ships: new features, fixes and the occasional discount.\n\n[[button Visit ${name} | {{site_url}}]]\n\n[[signature]]` },
+    { name: 'New release', subject: `What's new in ${name}`, body: `# A new version is here\n\nHi {{name}}, here's what changed in the latest update:\n\n- First thing that got better\n- Second thing that got better\n- Third thing that got better\n\nThe app updates itself the next time you open it.\n\n[[button See what's new | {{site_url}}]]\n\n[[signature]]` },
+    { name: 'Promo offer', subject: `{{name}}, here's a discount on ${name}`, body: `# A discount, just for you\n\nHi {{name}}, use this code at checkout:\n\n[[promo]]\n\nIt's only valid for a **limited time**, so don't wait too long.\n\n[[button Use my code | {{site_url}}]]\n\n[[signature]]` },
+    { name: 'We miss you', subject: `Come back to ${name}`, body: `# We've been busy since you left\n\nHi {{name}}, a lot has improved. Here's a code to make coming back easier:\n\n[[promo]]\n\n[[button Come back | {{site_url}}]]\n\n[[signature]]` },
   ];
   const SITE = 'https://safetysociety2021.github.io/seamless-pdf-app';
   const DEFAULT_PROJECTS = {
@@ -43,11 +99,13 @@
       // ELD service got its own logo: replace the old initials badge and teal colour if they were never changed.
       if (id === 'eld' && !p.logo && p.color === '#0F766E') { p.logo = def.logo; p.color = def.color; }
       // Templates from the first version are replaced by the redesigned ones (same names).
-      if ((p.seed || 1) < 2 && p.templates) {
+      // Starter templates from earlier versions (HTML) are replaced by the Markdown ones; your own templates are kept.
+      if ((p.seed || 1) < 3 && p.templates) {
         const fresh = SEED_TEMPLATES(p.name), names = fresh.map(t => t.name);
-        p.templates = [...fresh.map(t => ({ id: nid(), updated_at: new Date().toISOString(), ...t })), ...p.templates.filter(t => !names.includes(t.name))];
+        const stale = t => names.includes(t.name) && /^\s*</.test(t.body);
+        p.templates = [...fresh.filter(f => !p.templates.some(t => t.name === f.name && !stale(t))).map(t => ({ id: nid(), updated_at: new Date().toISOString(), ...t })), ...p.templates.filter(t => !stale(t))];
       }
-      p.seed = 2;
+      p.seed = 3;
       for (const k of ['subscribers', 'promos', 'campaigns', 'feedback']) p[k] ||= [];
       if (!p.templates) p.templates = SEED_TEMPLATES(p.name).map(t => ({ id: nid(), updated_at: new Date().toISOString(), ...t }));
     }
@@ -91,7 +149,8 @@
     const mark = size => p.logo
       ? `<img src="${esc(p.logo)}" width="${size}" height="${size}" alt="${esc(p.name)}" style="display:block;border:0;border-radius:${Math.round(size / 4.5)}px">`
       : `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="${size}" height="${size}" align="center" valign="middle" style="background:${c};border-radius:${Math.round(size / 4.5)}px;color:#fff;font-weight:bold;font-size:${Math.round(size * .36)}px;font-family:Arial,sans-serif">${esc(initials)}</td></tr></table>`;
-    const vars = { ...v, color: c, project: esc(p.name), site_url: v.site_url && v.site_url !== '#' ? v.site_url : site };
+    const vars = Object.fromEntries(Object.entries({ ...v, site_url: v.site_url && v.site_url !== '#' ? v.site_url : site }).map(([k, x]) => [k, esc(x)]));
+    Object.assign(vars, { color: c, project: esc(p.name) });
     return `<!doctype html><html><head><meta name="color-scheme" content="light only"></head><body style="margin:0;padding:0;background:#eef3f9;font-family:Arial,Helvetica,sans-serif;color:#0e1b2b">
 <div style="display:none;max-height:0;overflow:hidden">${esc(fill(v.preheader || '', vars))}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3f9"><tr><td align="center" style="padding:32px 12px">
@@ -103,7 +162,7 @@
   </tr></table></td></tr>
   <tr><td style="background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(14,27,43,.06);border:1px solid #dbe5f0">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:6px;background:${c};font-size:0;line-height:0">&nbsp;</td></tr>
-    <tr><td style="padding:36px 32px 34px;font-size:16px;line-height:1.6;color:#22324a">${fill(body, vars)}</td></tr></table>
+    <tr><td style="padding:36px 32px 34px;font-size:16px;line-height:1.6;color:#22324a">${fill(markdown(body), vars)}</td></tr></table>
   </td></tr>
   <tr><td align="center" style="padding:28px 24px 8px">
     <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>${mark(28)}</td></tr></table>
@@ -171,7 +230,7 @@
 
     templates() {
       const p = P(); let t = p.templates.find(x => x.id === state.template) || p.templates[0];
-      return `<div class="a-head"><div><h2>Email templates</h2><p>Use <span class="code">{{name}}</span>, <span class="code">{{promo_code}}</span> and more. Every email gets the unsubscribe footer.</p></div>
+      return `<div class="a-head"><div><h2>Email templates</h2><p>Write in Markdown; the preview shows the finished email with your logo and footer.</p></div>
         <div class="btns"><button class="btn sm primary" id="new-tpl">New template</button></div></div>
       <div class="split">
         <div class="card tlist">${p.templates.map(x => `<button data-tpl="${x.id}" class="${t && x.id === t.id ? 'on' : ''}">${esc(x.name)}<small>${esc(x.subject)}</small></button>`).join('') || '<p class="empty">No templates.</p>'}</div>
@@ -179,9 +238,10 @@
           <form class="card stack" id="tpl-form" data-id="${t.id}">
             <label class="f"><span>Template name</span><input id="t-name" value="${esc(t.name)}" maxlength="80"></label>
             <label class="f"><span>Subject</span><input id="t-subject" value="${esc(t.subject)}" maxlength="200"></label>
-            <div class="f"><span>Insert a field</span><div class="vars">${['name', 'email', 'promo_code', 'site_url'].map(v => `<button type="button" data-var="${v}">{{${v}}}</button>`).join('')}</div></div>
-            <div class="f"><span>Insert a block</span><div class="vars blocks">${Object.keys(BLOCKS).map(k => `<button type="button" data-block="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
-            <label class="f"><span>Message (HTML)</span><textarea id="t-body" rows="16">${esc(t.body)}</textarea></label>
+            <div class="f"><span>Format</span><div class="vars tools">${TOOLS.map(([l, t], i) => `<button type="button" data-tool="${i}" title="${t}" aria-label="${t}">${l}</button>`).join('')}${['name', 'promo_code'].map(v => `<button type="button" data-var="${v}" class="fld">{{${v}}}</button>`).join('')}</div></div>
+            <div class="f"><span>Add a block</span><div class="vars blocks">${Object.keys(BLOCKS).map(k => `<button type="button" data-block="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
+            <label class="f"><span>Message</span><textarea id="t-body" rows="16" spellcheck="true">${esc(t.body)}</textarea></label>
+            <p class="hint-s">Markdown: <span class="code"># Heading</span> · <span class="code">**bold**</span> · <span class="code">*italic*</span> · <span class="code">- list</span> · <span class="code">> note</span> · <span class="code">[link](https://…)</span></p>
             <div class="row-f"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="dup-tpl">Duplicate</button><button class="btn danger" type="button" id="del-tpl">Delete</button><button class="btn" type="button" id="use-tpl">Use in Send email</button></div>
             <p class="hint-s">Updated ${day(t.updated_at)}</p>
           </form>
@@ -234,8 +294,9 @@
           <label class="f"><span>Start from a template</span><select id="m-tpl"><option value="">Blank</option>${p.templates.map(t => `<option value="${t.id}"${String(draft.template) === String(t.id) ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
           <label class="f"><span>Subject</span><input id="m-subject" value="${esc(draft.subject || '')}" maxlength="200" required></label>
           <label class="f"><span>Promo code for {{promo_code}} (optional)</span><select id="m-promo"><option value="">None</option>${p.promos.filter(x => x.status === 'active').map(x => `<option${draft.promo === x.code ? ' selected' : ''}>${esc(x.code)}</option>`).join('')}</select></label>
-          <div class="f"><span>Insert a block</span><div class="vars blocks">${Object.keys(BLOCKS).map(k => `<button type="button" data-block="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
-          <label class="f"><span>Message (HTML)</span><textarea id="m-body" rows="14">${esc(draft.body || '')}</textarea></label>
+          <div class="f"><span>Format</span><div class="vars tools">${TOOLS.map(([l, t], i) => `<button type="button" data-tool="${i}" title="${t}" aria-label="${t}">${l}</button>`).join('')}${['name', 'promo_code'].map(v => `<button type="button" data-var="${v}" class="fld">{{${v}}}</button>`).join('')}</div></div>
+          <div class="f"><span>Add a block</span><div class="vars blocks">${Object.keys(BLOCKS).map(k => `<button type="button" data-block="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
+          <label class="f"><span>Message</span><textarea id="m-body" rows="14" spellcheck="true">${esc(draft.body || '')}</textarea></label>
           <div class="row-f"><label class="f grow"><span>Send a test to</span><input type="email" id="m-test" placeholder="you@company.com" value="${esc(draft.test || '')}"></label><button class="btn" type="button" id="send-test">Send test</button></div>
           <div class="row-f"><button class="btn primary" type="submit">Send to ${active} subscriber${active === 1 ? '' : 's'}</button></div>
         </form>
@@ -256,6 +317,21 @@
     const frame = $('#preview'), subj = $('#pv-subject');
     const draw = () => { const v = sampleVars(getPromo()); subj.textContent = 'Subject: ' + fill(getSubject(), v); frame.srcdoc = emailHtml(getBody(), v); };
     draw(); return draw;
+  }
+  // Format buttons wrap the selection (or a placeholder); blocks go on their own line.
+  function wireTools(scope, body, target) {
+    scope.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
+      const [, , pre, post, ph] = TOOLS[b.dataset.tool], s0 = body.selectionStart, e0 = body.selectionEnd, sel = body.value.slice(s0, e0) || ph;
+      const lineStart = !post && s0 > 0 && body.value[s0 - 1] !== '\n' ? '\n' : '';
+      body.setRangeText(lineStart + pre + sel + post, s0, e0, 'end');
+      const end = body.selectionEnd - post.length; body.focus(); body.setSelectionRange(end - sel.length, end);
+      body.dispatchEvent(new Event('input', { bubbles: true }));
+    }));
+    scope.querySelectorAll('[data-block]').forEach(b => b.addEventListener('click', () => {
+      const at = body.selectionStart, before = body.value.slice(0, at);
+      insertAtCursor(body, (before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : '') + BLOCKS[b.dataset.block] + '\n\n');
+    }));
+    scope.querySelectorAll('.fld[data-var]').forEach(b => b.addEventListener('click', () => insertAtCursor(target(), `{{${b.dataset.var}}}`)));
   }
   function insertAtCursor(el, text) {
     const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? s;
@@ -298,8 +374,8 @@
       const draw = livePreview(() => $('#t-subject').value, () => $('#t-body').value);
       form.addEventListener('input', draw);
       let last = $('#t-body'); form.addEventListener('focusin', e => { if (e.target.matches('#t-subject,#t-body')) last = e.target; });
-      form.querySelectorAll('[data-var]').forEach(b => b.addEventListener('click', () => insertAtCursor(last, `{{${b.dataset.var}}}`)));
-      form.querySelectorAll('[data-block]').forEach(b => b.addEventListener('click', () => insertAtCursor($('#t-body'), '\n' + BLOCKS[b.dataset.block] + '\n')));
+
+      wireTools(form, $('#t-body'), () => last);
       form.addEventListener('submit', e => { e.preventDefault(); Object.assign(t, { name: $('#t-name').value.trim() || 'Untitled', subject: $('#t-subject').value, body: $('#t-body').value, updated_at: new Date().toISOString() }); save(); render(); toast('Template saved.'); });
       $('#dup-tpl').addEventListener('click', () => { const c = { ...t, id: nid(), name: t.name + ' (copy)', updated_at: new Date().toISOString() }; p.templates.push(c); save(); setState({ template: c.id }); toast('Duplicated.'); });
       $('#del-tpl').addEventListener('click', async () => { if (await confirmBox('Delete template?', `"${t.name}" will be deleted.`, 'Delete')) { p.templates = p.templates.filter(x => x.id !== t.id); save(); setState({ template: null }); toast('Deleted.'); } });
@@ -335,9 +411,9 @@
       const keepDraft = () => { state.draft = { ...(state.draft || {}), [state.project]: { template: $('#m-tpl').value, subject: $('#m-subject').value, body: $('#m-body').value, promo: $('#m-promo').value, test: $('#m-test').value } }; try { sessionStorage.setItem('admin-ui', JSON.stringify(state)); } catch (e) {} };
       const draw = livePreview(() => $('#m-subject').value, () => $('#m-body').value, () => $('#m-promo').value);
       $('#send-form').addEventListener('input', () => { draw(); keepDraft(); });
-      main.querySelectorAll('[data-block]').forEach(b => b.addEventListener('click', () => insertAtCursor($('#m-body'), '\n' + BLOCKS[b.dataset.block] + '\n')));
+      wireTools($('#send-form'), $('#m-body'), () => $('#m-body'));
       $('#m-tpl').addEventListener('change', () => { const t = p.templates.find(x => String(x.id) === $('#m-tpl').value); if (t) { $('#m-subject').value = t.subject; $('#m-body').value = t.body; } draw(); keepDraft(); });
-      const check = () => { if (!$('#m-subject').value.trim() || !$('#m-body').value.trim()) { toast('Add a subject and a message.'); return false; } if (/\{\{\s*promo_code\s*\}\}/.test($('#m-subject').value + $('#m-body').value) && !$('#m-promo').value) { toast('This message uses {{promo_code}}: pick a code.'); return false; } return true; };
+      const check = () => { if (!$('#m-subject').value.trim() || !$('#m-body').value.trim()) { toast('Add a subject and a message.'); return false; } if (/\{\{\s*promo_code\s*\}\}|\[\[\s*promo/.test($('#m-subject').value + $('#m-body').value) && !$('#m-promo').value) { toast('This message uses {{promo_code}}: pick a code.'); return false; } return true; };
       $('#send-test').addEventListener('click', () => { if (!check()) return; if (!okEmail($('#m-test').value.trim())) return toast('Enter a valid test address.'); toast(`Preview: a test would go to ${$('#m-test').value.trim()}. Sending isn't connected yet.`); });
       $('#send-form').addEventListener('submit', async e => {
         e.preventDefault(); if (!check()) return;
