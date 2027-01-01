@@ -72,19 +72,53 @@
     });
   });
 
-  // Get updates: checks the address, then sends it to the mailing service when one is set up.
+  // Static mode: sign-ups and cancel answers are kept in this browser, where the admin page reads them.
+  const STORE = 'seamless-admin-v1';
+  const keep = (project, list, row) => {
+    try {
+      const db = JSON.parse(localStorage.getItem(STORE) || '{}');
+      const pj = (db.projects ||= {})[project] ||= {};
+      (pj[list] ||= []).unshift({ id: Date.now(), created_at: new Date().toISOString(), ...row });
+      localStorage.setItem(STORE, JSON.stringify(db));
+    } catch (e) {}
+  };
+  const okEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+
+  // Get updates.
   const sub = document.getElementById('subscribe');
   if (sub) sub.addEventListener('submit', async ev => {
     ev.preventDefault();
-    const box = sub.querySelector('input[type=email]'), msg = sub.querySelector('.sub-msg'), email = box.value.trim();
+    const box = sub.querySelector('input[type=email]'), msg = sub.querySelector('.sub-msg'), email = box.value.trim().toLowerCase();
     msg.className = 'sub-msg';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.classList.add('err'); msg.textContent = 'Enter a valid email address.'; box.focus(); return; }
+    if (!okEmail(email)) { msg.classList.add('err'); msg.textContent = 'Enter a valid email address.'; box.focus(); return; }
     const action = sub.getAttribute('action');
-    if (!action) { msg.classList.add('ok'); msg.textContent = 'Thanks! (Preview: sign-ups are not saved yet.)'; return; }
+    if (!action) {
+      keep('pdf', 'subscribers', { email, name: '', status: 'active', source: 'website' });
+      msg.classList.add('ok'); msg.textContent = "Thanks! You're on the list."; sub.reset(); return;
+    }
     try {
-      await fetch(action, { method: 'POST', mode: 'no-cors', body: new FormData(sub) });
+      const r = await fetch(action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, project: 'pdf' }) });
+      if (!r.ok) throw new Error((await r.json()).error);
       msg.classList.add('ok'); msg.textContent = "Thanks! You're on the list."; sub.reset();
-    } catch { msg.classList.add('err'); msg.textContent = "Couldn't subscribe right now. Please try again."; }
+    } catch (e) { msg.classList.add('err'); msg.textContent = e.message || "Couldn't subscribe right now. Please try again."; }
+  });
+
+  // Cancel survey.
+  const survey = document.getElementById('survey');
+  if (survey) survey.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const msg = document.getElementById('survey-msg'), reason = (survey.querySelector('input[name=reason]:checked') || {}).value || '';
+    const comment = document.getElementById('comment').value.trim(), email = document.getElementById('cemail').value.trim();
+    msg.className = 'sub-msg';
+    if (!reason && !comment) { msg.classList.add('err'); msg.textContent = 'Pick a reason or write a few words.'; return; }
+    if (email && !okEmail(email)) { msg.classList.add('err'); msg.textContent = 'Check the email address, or leave it empty.'; return; }
+    const row = { kind: 'cancel', reason, comment, email };
+    const api = survey.dataset.api;
+    try {
+      if (api) { const r = await fetch(api + '/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...row, project: 'pdf' }) }); if (!r.ok) throw 0; }
+      else keep('pdf', 'feedback', row);
+      survey.reset(); msg.classList.add('ok'); msg.textContent = 'Thank you. We read every answer.';
+    } catch (e) { msg.classList.add('err'); msg.textContent = "Couldn't send right now. Please try again."; }
   });
 
   // Clips play only while on screen (still for people who ask for reduced motion).

@@ -271,3 +271,32 @@ a.chip:hover{border-color:var(--blue);color:var(--blue)}
 .foot-links{display:flex;flex-wrap:wrap;gap:8px 20px}
 .foot-links a:hover{color:var(--ink)}
 @media (max-width:900px){.h1-guide{font-size:34px}.crumbs{padding:16px 24px 0}}
+
+/* ---------- Cancel page ---------- */
+.cancel-go{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px 32px;padding:32px 40px}
+.cancel-go .note{margin-top:10px}
+.survey{padding:8px 40px 44px;display:grid;gap:18px;max-width:760px}
+.reasons{border:0;display:flex;flex-wrap:wrap;gap:10px}
+.reasons legend{margin-bottom:10px}
+.reason{cursor:pointer}
+.reason input{position:absolute;opacity:0}
+.reason span{display:inline-flex;align-items:center;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:999px;font-size:15px;transition:background 197ms,border-color 197ms,color 197ms}
+.reason:hover span{border-color:var(--blue)}
+.reason input:checked+span{background:var(--blue);border-color:var(--blue);color:#fff}
+.reason input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.survey .input{max-width:none;margin:0}
+.survey textarea{padding:12px 14px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);resize:vertical}
+.survey textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(20,119,210,.15)}
+.survey .btn{justify-self:start}
+.foot-cancel:hover{color:var(--ink)}
+@media (max-width:900px){.cancel-go,.survey{padding-left:24px;padding-right:24px}}
+
+/* Phones: the bar keeps its size when scrolling (blur and shadow stay). */
+@media (max-width:640px){
+  .scrolled .nav-in{height:var(--nav);gap:28px}
+  .scrolled .nav .brand svg{width:26px;height:26px}
+  .scrolled .brand b{font-size:15px}
+  .scrolled .theme{width:36px;height:36px}
+  .scrolled .theme svg{width:17px;height:17px}
+  .scrolled .nav .btn.small{height:36px;padding:0 14px;font-size:14px}
+}

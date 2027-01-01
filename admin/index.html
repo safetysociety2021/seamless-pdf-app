@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Seamless PDF App and ELD service</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<script>try{const t=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+<header class="a-top">
+  <div class="a-brand"><svg width="24" height="24" viewBox="0 0 1024 1024" fill="none" stroke="currentColor" stroke-width="78" aria-hidden="true"><path d="M819 352 L819 262 L512 150 L205 262 L205 350 L842 532 Q812 770 512 890 Q226 782 205 560"/></svg><b>Admin</b></div>
+  <div class="a-projects" role="tablist" aria-label="Project" id="projects"></div>
+  <button class="theme" id="theme" type="button" aria-label="Switch between light and dark"><svg class="i moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="i sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+</header>
+<p class="a-note" id="note">Static preview: everything here is saved in this browser only. No emails are sent and no codes reach checkout yet.</p>
+<div class="a-body">
+  <nav class="a-tabs" role="tablist" aria-label="Sections" id="tabs">
+    <button role="tab" data-tab="overview">Overview</button>
+    <button role="tab" data-tab="subscribers">Subscribers</button>
+    <button role="tab" data-tab="templates">Email templates</button>
+    <button role="tab" data-tab="promos">Promo codes</button>
+    <button role="tab" data-tab="send">Send email</button>
+  </nav>
+  <main class="a-main" id="main" tabindex="-1"></main>
+</div>
+<div class="a-toast" id="toast" role="status" aria-live="polite"></div>
+<dialog class="a-dialog" id="dialog"><form method="dialog"><h3 id="d-title"></h3><p id="d-text"></p><div class="btns"><button class="btn" value="no">Cancel</button><button class="btn primary" value="yes" id="d-ok">OK</button></div></form></dialog>
+<script src="admin.js"></script>
+</body>
+</html>
