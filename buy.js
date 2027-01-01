@@ -1,7 +1,7 @@
 // Buy page: plan choice, Business device count and a live cart. Payments are not connected yet.
 (() => {
   const P = window.PRICES, q = new URLSearchParams(location.search);
-  const radios = [...document.querySelectorAll('input[name=plan]')], devices = document.getElementById('devices');
+  const radios = [...document.querySelectorAll('input[name=plan]')], devices = document.getElementById('devices'), devices_ = devices;
   const $ = id => document.getElementById(id), money = n => '$' + n.toFixed(2);
   const want = Number(q.get('devices'));
   if (want >= 3) {
@@ -45,5 +45,23 @@
     if (!ok) { $('email').focus(); return; }
     $('email-done').textContent = $('email').value.trim(); $('step-email').classList.remove('open'); $('step-email').classList.add('done');
     $('step-pay').classList.add('open'); $('step-pay').removeAttribute('aria-disabled');
+  });
+  if (q.get('email')) $('email').value = q.get('email');
+
+  // Test purchase (no card yet): opens the account and "sends" the email with a link and a one-time password.
+  $('pay')?.addEventListener('click', async () => {
+    const plan = radios.find(r => r.checked).value, billing = document.documentElement.dataset.billing === 'annual' ? 'annual' : 'monthly';
+    const email = $('email').value.trim(), devices = plan === 'business' ? Number(devices_.value) : 2;
+    $('pay').disabled = true;
+    const mail = await window.Accounts.purchase({ email, plan, billing, devices });
+    $('step-pay').classList.remove('open'); $('step-pay').classList.add('done');
+    const box = document.createElement('div'); box.className = 'step open bought';
+    box.innerHTML = `<div class="step-head"><span class="num">✓</span><h3>You're all set</h3></div>
+      <p class="hint">We've emailed <b></b> a link to your account and a one-time password. Sign in, choose your password, and your licence key and receipt are there.</p>
+      <div class="auth-btns"><a class="btn primary" href="${window.SITE.account}?email=${encodeURIComponent(email)}">Open my account</a></div>
+      <div class="mailbox"><div class="mailbox-head"><div><b>Preview: the email we'd send</b><span>Emails aren't connected yet, so it's shown here.</span></div></div><iframe title="Email preview"></iframe></div>`;
+    box.querySelector('b').textContent = email;
+    box.querySelector('iframe').srcdoc = mail.html;
+    $('step-pay').after(box); box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 })();

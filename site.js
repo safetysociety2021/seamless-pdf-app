@@ -136,6 +136,12 @@
   bills.forEach(i => i.addEventListener('change', () => i.checked && setBilling(i.value)));
   if (bills.length) setBilling(new URLSearchParams(location.search).get('billing') === 'annual' ? 'annual' : 'monthly');
 
+  // Signed in: the bar's "Sign in" becomes "Account".
+  try {
+    const db = JSON.parse(localStorage.getItem('seamless-accounts-v1') || '{}');
+    if (db.session && new Date(db.session.expires) > new Date()) document.querySelectorAll('.acct-link span').forEach(s => { s.textContent = 'Account'; });
+  } catch (e) {}
+
   // Clips play only while on screen (still for people who ask for reduced motion).
   const videos = document.querySelectorAll('.show-clip video');
   if (still) { videos.forEach(v => { v.controls = true; v.preload = 'metadata'; }); return; }
