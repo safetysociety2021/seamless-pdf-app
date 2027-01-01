@@ -29,7 +29,7 @@
   const SITE = 'https://safetysociety2021.github.io/seamless-pdf-app';
   const DEFAULT_PROJECTS = {
     pdf: { name: 'Seamless PDF App', from: 'Seamless PDF App <updates@example.com>', logo: SITE + '/assets/img/icon-192.png', color: '#1477D2', site: SITE, company: 'Safety Society' },
-    eld: { name: 'ELD service', from: 'ELD service <updates@example.com>', logo: '', color: '#0F766E', site: '', company: 'Safety Society' },
+    eld: { name: 'ELD service', from: 'ELD service <updates@example.com>', logo: SITE + '/assets/img/eld-logo-email.png', color: '#0077D5', site: '', company: 'Safety Society' },
   };
   let db = load();
   function load() {
@@ -40,6 +40,8 @@
       const p = d.projects[id] ||= {};
       p.name ||= def.name; p.from ||= def.from;
       for (const k of ['logo', 'color', 'site', 'company']) if (p[k] === undefined) p[k] = def[k];
+      // ELD service got its own logo: replace the old initials badge and teal colour if they were never changed.
+      if (id === 'eld' && !p.logo && p.color === '#0F766E') { p.logo = def.logo; p.color = def.color; }
       // Templates from the first version are replaced by the redesigned ones (same names).
       if ((p.seed || 1) < 2 && p.templates) {
         const fresh = SEED_TEMPLATES(p.name), names = fresh.map(t => t.name);
