@@ -215,7 +215,7 @@
   }
 
   // ---------- Signed in ----------
-  const TABS = [['plan', 'Plan', 'credit-card'], ['receipts', 'Receipts', 'receipt'], ['licence', 'Licence and devices', 'key-round'], ['security', 'Password', 'shield-check']];
+  const TABS = [['plan', 'Plan', 'credit-card'], ['receipts', 'Receipts', 'receipt'], ['downloads', 'Downloads', 'download'], ['licence', 'Licence and devices', 'key-round'], ['security', 'Password', 'shield-check']];
   function dashboard(a) {
     root.innerHTML = `<section class="portal lt in">
       <aside class="p-side">
@@ -227,7 +227,16 @@
     </section>`;
     root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { view.tab = b.dataset.tab; dashboard(Accounts.get(a.email)); }));
     $('#out').addEventListener('click', () => { Accounts.signOut(); view = { step: 'signin', email: a.email, tab: 'plan' }; render(); });
-    ({ plan: planTab, receipts: receiptsTab, licence: licenceTab, security: securityTab })[view.tab](a, $('#p-main'));
+    ({ plan: planTab, downloads: downloadsTab, receipts: receiptsTab, licence: licenceTab, security: securityTab })[view.tab](a, $('#p-main'));
+  }
+  // Our own confirm box, in the site's style (the browser's pop-up looks out of place).
+  function ask(title, text, yes = 'OK', no = 'Cancel', danger = false) {
+    let d = document.getElementById('ask');
+    if (!d) { d = document.createElement('dialog'); d.id = 'ask'; d.className = 'ask-d'; document.body.append(d); }
+    d.innerHTML = `<form method="dialog"><h3></h3><p></p><div class="auth-btns"><button class="btn" value="no"></button><button class="btn primary${danger ? ' danger' : ''}" value="yes"></button></div></form>`;
+    d.querySelector('h3').textContent = title; d.querySelector('p').textContent = text;
+    d.querySelector('[value=no]').textContent = no; d.querySelector('[value=yes]').textContent = yes;
+    return new Promise(res => { d.onclose = () => res(d.returnValue === 'yes'); d.returnValue = ''; d.showModal(); d.querySelector('[value=no]').focus(); });
   }
   const toast = text => { const t = document.getElementById('acct-toast'); t.textContent = text; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); };
 
@@ -272,12 +281,27 @@
       e.preventDefault(); const p = pick('cp'), b = pick('cb'), d = p === 'business' ? Number($('#cd').value) : 2;
       Accounts.update(a.email, x => Object.assign(x, { plan: p, billing: b, devices: d, cancelAt: null })); toast('Plan changed.'); dashboard(Accounts.get(a.email));
     });
-    $('#cancel')?.addEventListener('click', () => {
-      if (!confirm(`Cancel your plan? You keep using the app until ${day(a.renews)}, and you won't be charged again.`)) return;
+    $('#cancel')?.addEventListener('click', async () => {
+      if (!(await ask('Cancel your plan?', `You keep using the app until ${day(a.renews)}, and you won't be charged again. You can change your mind any time before then.`, 'Cancel plan', 'Keep my plan', true))) return;
       Accounts.update(a.email, x => { x.cancelAt = x.renews; }); toast('Plan cancelled.');
       location.href = (CFG.cancel || 'cancel') + '#survey';
     });
     $('#resume')?.addEventListener('click', () => { Accounts.update(a.email, x => { x.cancelAt = null; }); toast('Your plan continues.'); dashboard(Accounts.get(a.email)); });
+  }
+
+  // Downloads: the current version first, then every older release in case a newer one causes trouble.
+  function downloadsTab(a, el) {
+    const R = window.RELEASES || [], OS = [['windows', 'Windows', '64-bit installer'], ['macos', 'macOS', 'Apple silicon'], ['linux', 'Linux / Debian', '64-bit .deb']];
+    const files = r => `<div class="p-dl">${OS.filter(([k]) => r.files[k]).map(([k, n, d]) => `<a class="btn${r === R[0] ? ' primary' : ''}" href="${esc(r.files[k])}">${I[k] || ''}<span>${n}<small>${d}</small></span></a>`).join('')}</div>`;
+    const notes = r => `<p class="p-vtitle">Seamless PDF Editor v${esc(r.version)}:</p><ul class="p-notes">${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
+    if (!R.length) { el.innerHTML = '<h2>Downloads</h2><div class="p-card"><p>No releases yet.</p></div>'; return; }
+    el.innerHTML = `<h2>Downloads</h2>
+      ${!a.plan ? '<p class="p-status warn">You can download and try every feature for 14 days. Buy a plan to keep editing after that.</p>' : ''}
+      <div class="p-card"><div class="p-row"><div><span class="mono">Latest version</span><h3 class="p-ver">${esc(R[0].version)}</h3><p>Released ${day(R[0].date + 'T12:00:00')}</p></div></div>${files(R[0])}${notes(R[0])}
+        <p class="p-help">The app updates itself, so you only need this for a new computer.</p></div>
+      <h3 class="p-sub">Older versions</h3>
+      ${R.length > 1 ? `<div class="p-card p-older">${R.slice(1).map(r => `<details><summary><b>${esc(r.version)}</b><span>${day(r.date + 'T12:00:00')}</span></summary>${notes(r)}${files(r)}</details>`).join('')}</div>`
+        : '<div class="p-card"><p>No older versions yet. When a new version comes out, the earlier ones stay here in case you need to go back.</p></div>'}`;
   }
 
   function receiptsTab(a, el) {
