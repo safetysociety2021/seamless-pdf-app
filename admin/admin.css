@@ -83,3 +83,17 @@
   .a-brand b{display:none}
 }
 [hidden]{display:none!important}
+/* Grid and flex children may shrink below their content, so nothing spills out of its card. */
+.split>*,.editor>*,.cols>*,.kpis>*,.a-main>*{min-width:0}
+.tlist{overflow:hidden}
+.tlist button{width:100%;min-width:0;overflow:hidden}
+.tlist button small{max-width:100%}
+.preview{display:block;max-width:100%}
+@media (max-width:1380px){.editor{grid-template-columns:1fr}}
+/* Even spacing between blocks; cards side by side line up at the top. */
+.editor,.split,.cols,.kpis{margin-bottom:16px}
+.editor>.card+.card,.split>.card+.card,.cols>.card+.card,.kpis>.card+.card{margin-top:0}
+.a-main>:last-child{margin-bottom:0}
+.vars.blocks button{font-family:inherit;font-size:13px;border-style:solid;color:var(--ink)}
+.vars.blocks button:hover{border-color:var(--blue);color:var(--blue)}
+.preview{height:680px}

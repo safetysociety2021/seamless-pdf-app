@@ -9,14 +9,28 @@
   const nid = () => Date.now() + Math.floor(Math.random() * 1e6);
 
   // ---------- Data ----------
+  // Building blocks for messages: inline styles only, so they look the same in Gmail, Outlook and Apple Mail.
+  // {{color}} becomes the project's brand colour when the email is built.
+  const BLOCKS = {
+    Heading: '<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">Your headline here</h1>',
+    Button: '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td style="border-radius:8px;background:{{color}}"><a href="{{site_url}}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px">Open the app</a></td></tr></table>',
+    'Promo box': '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td align="center" style="padding:22px;border:2px dashed {{color}};border-radius:12px;background:#f4f8fc"><div style="font-size:12px;letter-spacing:.14em;color:#4a5b70;text-transform:uppercase">Your code</div><div style="margin-top:6px;font-size:30px;font-weight:bold;letter-spacing:.12em;color:{{color}};font-family:Consolas,Menlo,monospace">{{promo_code}}</div><div style="margin-top:6px;font-size:13px;color:#4a5b70">Enter it at checkout</div></td></tr></table>',
+    'Feature list': '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0">' + ['First thing that got better', 'Second thing that got better', 'Third thing that got better'].map(t => `<tr><td width="30" valign="top" style="padding:6px 0;color:{{color}};font-size:18px;font-weight:bold">&#10003;</td><td style="padding:6px 0;font-size:16px;color:#0e1b2b">${t}</td></tr>`).join('') + '</table>',
+    Divider: '<hr style="border:0;border-top:1px solid #dbe5f0;margin:26px 0">',
+    Image: '<img src="https://example.com/picture.png" width="536" alt="Describe the picture" style="display:block;width:100%;max-width:536px;height:auto;border-radius:8px;margin:18px 0">',
+    Signature: '<p style="margin:26px 0 0;color:#4a5b70">Thanks,<br><b style="color:#0e1b2b">The {{project}} team</b></p>',
+  };
   const SEED_TEMPLATES = name => [
-    { name: 'Welcome', subject: `Welcome to ${name}`, body: `<p>Hi {{name}},</p>\n<p>Thanks for signing up for ${name} updates. We'll send a short email when something new ships.</p>\n<p>— The ${name} team</p>` },
-    { name: 'New release', subject: `What's new in ${name}`, body: `<p>Hi {{name}},</p>\n<p>A new version of ${name} is out. Here's what changed:</p>\n<ul>\n  <li>First improvement</li>\n  <li>Second improvement</li>\n</ul>\n<p>The app updates itself the next time you open it.</p>` },
-    { name: 'Promo offer', subject: `A discount on ${name}, just for you`, body: `<p>Hi {{name}},</p>\n<p>Use the code below at checkout to get your discount:</p>\n<p style="font-size:22px;font-weight:bold;letter-spacing:.08em;color:#1477d2">{{promo_code}}</p>\n<p>It works for a limited time.</p>` },
-    { name: 'We miss you', subject: `Come back to ${name}`, body: `<p>Hi {{name}},</p>\n<p>We've made a lot of improvements since you left. Come back with this code: <b>{{promo_code}}</b></p>` },
+    { name: 'Welcome', subject: `Welcome to ${name}, {{name}}`, body: `<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">Welcome aboard, {{name}}!</h1>\n<p>Thanks for signing up for ${name} updates. You'll get a short email whenever something new ships: new features, fixes and the occasional discount.</p>\n${BLOCKS.Button.replace('Open the app', 'Visit ' + name)}\n${BLOCKS.Signature}` },
+    { name: 'New release', subject: `What's new in ${name}`, body: `<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">A new version is here</h1>\n<p>Hi {{name}}, here's what changed in the latest update:</p>\n${BLOCKS['Feature list']}\n<p>The app updates itself the next time you open it.</p>\n${BLOCKS.Button.replace('Open the app', "See what's new")}\n${BLOCKS.Signature}` },
+    { name: 'Promo offer', subject: `{{name}}, here's a discount on ${name}`, body: `<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">A discount, just for you</h1>\n<p>Hi {{name}}, use this code at checkout:</p>\n${BLOCKS['Promo box']}\n<p>It's only valid for a limited time, so don't wait too long.</p>\n${BLOCKS.Button.replace('Open the app', 'Use my code')}\n${BLOCKS.Signature}` },
+    { name: 'We miss you', subject: `Come back to ${name}`, body: `<h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;color:#0e1b2b">We've been busy since you left</h1>\n<p>Hi {{name}}, a lot has improved. Here's a code to make coming back easier:</p>\n${BLOCKS['Promo box']}\n${BLOCKS.Button.replace('Open the app', 'Come back')}\n${BLOCKS.Signature}` },
   ];
-  const DEFAULT_PROJECTS = { pdf: { name: 'Seamless PDF App', from: 'Seamless PDF App <updates@example.com>' },
-                             eld: { name: 'ELD service', from: 'ELD service <updates@example.com>' } };
+  const SITE = 'https://safetysociety2021.github.io/seamless-pdf-app';
+  const DEFAULT_PROJECTS = {
+    pdf: { name: 'Seamless PDF App', from: 'Seamless PDF App <updates@example.com>', logo: SITE + '/assets/img/icon-192.png', color: '#1477D2', site: SITE, company: 'Safety Society' },
+    eld: { name: 'ELD service', from: 'ELD service <updates@example.com>', logo: '', color: '#0F766E', site: '', company: 'Safety Society' },
+  };
   let db = load();
   function load() {
     let d = {};
@@ -25,6 +39,13 @@
     for (const [id, def] of Object.entries(DEFAULT_PROJECTS)) {
       const p = d.projects[id] ||= {};
       p.name ||= def.name; p.from ||= def.from;
+      for (const k of ['logo', 'color', 'site', 'company']) if (p[k] === undefined) p[k] = def[k];
+      // Templates from the first version are replaced by the redesigned ones (same names).
+      if ((p.seed || 1) < 2 && p.templates) {
+        const fresh = SEED_TEMPLATES(p.name), names = fresh.map(t => t.name);
+        p.templates = [...fresh.map(t => ({ id: nid(), updated_at: new Date().toISOString(), ...t })), ...p.templates.filter(t => !names.includes(t.name))];
+      }
+      p.seed = 2;
       for (const k of ['subscribers', 'promos', 'campaigns', 'feedback']) p[k] ||= [];
       if (!p.templates) p.templates = SEED_TEMPLATES(p.name).map(t => ({ id: nid(), updated_at: new Date().toISOString(), ...t }));
     }
@@ -61,14 +82,36 @@
 
   // ---------- Email layout (the same one the backend will send) ----------
   const fill = (t, v) => String(t).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => v[k] ?? '');
-  const emailHtml = (body, v) => `<!doctype html><html><body style="margin:0;background:#f4f8fc;font-family:Arial,Helvetica,sans-serif;color:#0e1b2b">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fff;border:1px solid #c9d8e8;border-radius:8px">
-<tr><td style="padding:22px 32px;border-bottom:1px solid #c9d8e8;font-weight:bold;letter-spacing:.04em;color:#1477d2">${esc(P().name).toUpperCase()}</td></tr>
-<tr><td style="padding:28px 32px;font-size:16px;line-height:1.55">${fill(body, v)}</td></tr>
-<tr><td style="padding:18px 32px;border-top:1px solid #c9d8e8;font-size:12px;color:#4a5b70">You're getting this because you subscribed to ${esc(P().name)} updates. <a href="#" style="color:#4a5b70">Unsubscribe</a></td></tr>
+  // The email around every message: brand bar, logo header, message card and footer. Tables and inline styles only.
+  const emailHtml = (body, v) => {
+    const p = P(), c = /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#1477D2', site = p.site || '#';
+    const initials = p.name.split(/\s+/).map(w => w[0]).join('').slice(0, 3).toUpperCase();
+    const mark = size => p.logo
+      ? `<img src="${esc(p.logo)}" width="${size}" height="${size}" alt="${esc(p.name)}" style="display:block;border:0;border-radius:${Math.round(size / 4.5)}px">`
+      : `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="${size}" height="${size}" align="center" valign="middle" style="background:${c};border-radius:${Math.round(size / 4.5)}px;color:#fff;font-weight:bold;font-size:${Math.round(size * .36)}px;font-family:Arial,sans-serif">${esc(initials)}</td></tr></table>`;
+    const vars = { ...v, color: c, project: esc(p.name), site_url: v.site_url && v.site_url !== '#' ? v.site_url : site };
+    return `<!doctype html><html><head><meta name="color-scheme" content="light only"></head><body style="margin:0;padding:0;background:#eef3f9;font-family:Arial,Helvetica,sans-serif;color:#0e1b2b">
+<div style="display:none;max-height:0;overflow:hidden">${esc(fill(v.preheader || '', vars))}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3f9"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%">
+  <tr><td style="padding:0 4px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+    <td valign="middle" width="52">${mark(44)}</td>
+    <td valign="middle" style="padding-left:12px;font-size:18px;font-weight:bold;color:#0e1b2b">${esc(p.name)}</td>
+    <td valign="middle" align="right">${p.site ? `<a href="${esc(site)}" style="font-size:14px;color:${c};text-decoration:none;font-weight:bold">Visit website &rarr;</a>` : ''}</td>
+  </tr></table></td></tr>
+  <tr><td style="background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(14,27,43,.06);border:1px solid #dbe5f0">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="height:6px;background:${c};font-size:0;line-height:0">&nbsp;</td></tr>
+    <tr><td style="padding:36px 32px 34px;font-size:16px;line-height:1.6;color:#22324a">${fill(body, vars)}</td></tr></table>
+  </td></tr>
+  <tr><td align="center" style="padding:28px 24px 8px">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>${mark(28)}</td></tr></table>
+    <p style="margin:12px 0 4px;font-size:14px;font-weight:bold;color:#22324a">${esc(p.name)}</p>
+    <p style="margin:0 0 14px;font-size:12.5px;color:#6b7c90">${[p.company && esc(p.company), p.site && `<a href="${esc(site)}" style="color:#6b7c90">${esc(site.replace(/^https?:\/\//, ''))}</a>`].filter(Boolean).join(' &middot; ')}</p>
+    <p style="margin:0;font-size:12px;line-height:1.6;color:#8a99ab">You're getting this because you subscribed to ${esc(p.name)} updates.<br><a href="${v.unsubscribe_url}" style="color:#8a99ab">Unsubscribe</a> &middot; <a href="${v.unsubscribe_url}" style="color:#8a99ab">Update preferences</a></p>
+  </td></tr>
 </table></td></tr></table></body></html>`;
-  const sampleVars = (promo = '') => ({ name: 'Alex', email: 'alex@example.com', promo_code: promo || 'SAMPLE-CODE', unsubscribe_url: '#', site_url: '#' });
+  };
+  const sampleVars = (promo = '') => ({ name: 'Alex', email: 'alex@example.com', promo_code: promo || 'SAVE20-SAMPLE', unsubscribe_url: '#', site_url: '#' });
 
   // ---------- Views ----------
   const VIEWS = {
@@ -90,6 +133,10 @@
         <form class="row-f" id="settings">
           <label class="f grow"><span>Project name</span><input id="s-name" value="${esc(p.name)}" maxlength="60" required></label>
           <label class="f grow"><span>Send emails from</span><input id="s-from" value="${esc(p.from)}" maxlength="120"></label>
+          <label class="f grow"><span>Website</span><input id="s-site" value="${esc(p.site)}" placeholder="https://" maxlength="200"></label>
+          <label class="f grow"><span>Logo (PNG or JPG web address, square)</span><input id="s-logo" value="${esc(p.logo)}" placeholder="Empty: coloured badge with initials" maxlength="300"></label>
+          <label class="f"><span>Brand colour</span><input id="s-color" type="color" value="${esc(p.color || '#1477D2')}" style="width:80px;padding:4px"></label>
+          <label class="f grow"><span>Company line in the footer</span><input id="s-company" value="${esc(p.company)}" maxlength="100"></label>
           <button class="btn" type="submit">Save</button>
         </form></div>`;
     },
@@ -130,7 +177,8 @@
           <form class="card stack" id="tpl-form" data-id="${t.id}">
             <label class="f"><span>Template name</span><input id="t-name" value="${esc(t.name)}" maxlength="80"></label>
             <label class="f"><span>Subject</span><input id="t-subject" value="${esc(t.subject)}" maxlength="200"></label>
-            <div class="f"><span>Insert</span><div class="vars">${['name', 'email', 'promo_code', 'site_url'].map(v => `<button type="button" data-var="${v}">{{${v}}}</button>`).join('')}</div></div>
+            <div class="f"><span>Insert a field</span><div class="vars">${['name', 'email', 'promo_code', 'site_url'].map(v => `<button type="button" data-var="${v}">{{${v}}}</button>`).join('')}</div></div>
+            <div class="f"><span>Insert a block</span><div class="vars blocks">${Object.keys(BLOCKS).map(k => `<button type="button" data-block="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
             <label class="f"><span>Message (HTML)</span><textarea id="t-body" rows="16">${esc(t.body)}</textarea></label>
             <div class="row-f"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="dup-tpl">Duplicate</button><button class="btn danger" type="button" id="del-tpl">Delete</button><button class="btn" type="button" id="use-tpl">Use in Send email</button></div>
             <p class="hint-s">Updated ${day(t.updated_at)}</p>
@@ -184,6 +232,7 @@
           <label class="f"><span>Start from a template</span><select id="m-tpl"><option value="">Blank</option>${p.templates.map(t => `<option value="${t.id}"${String(draft.template) === String(t.id) ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
           <label class="f"><span>Subject</span><input id="m-subject" value="${esc(draft.subject || '')}" maxlength="200" required></label>
           <label class="f"><span>Promo code for {{promo_code}} (optional)</span><select id="m-promo"><option value="">None</option>${p.promos.filter(x => x.status === 'active').map(x => `<option${draft.promo === x.code ? ' selected' : ''}>${esc(x.code)}</option>`).join('')}</select></label>
+          <div class="f"><span>Insert a block</span><div class="vars blocks">${Object.keys(BLOCKS).map(k => `<button type="button" data-block="${esc(k)}">${esc(k)}</button>`).join('')}</div></div>
           <label class="f"><span>Message (HTML)</span><textarea id="m-body" rows="14">${esc(draft.body || '')}</textarea></label>
           <div class="row-f"><label class="f grow"><span>Send a test to</span><input type="email" id="m-test" placeholder="you@company.com" value="${esc(draft.test || '')}"></label><button class="btn" type="button" id="send-test">Send test</button></div>
           <div class="row-f"><button class="btn primary" type="submit">Send to ${active} subscriber${active === 1 ? '' : 's'}</button></div>
@@ -216,7 +265,8 @@
     overview() {
       $('#settings').addEventListener('submit', e => {
         e.preventDefault(); const n = $('#s-name').value.trim(); if (!n) return;
-        P().name = n; P().from = $('#s-from').value.trim(); save(); render(); toast('Saved.');
+        Object.assign(P(), { name: n, from: $('#s-from').value.trim(), site: $('#s-site').value.trim(), logo: $('#s-logo').value.trim(), color: $('#s-color').value, company: $('#s-company').value.trim() });
+        save(); render(); toast('Saved. Emails use the new branding.');
       });
     },
     subscribers() {
@@ -247,6 +297,7 @@
       form.addEventListener('input', draw);
       let last = $('#t-body'); form.addEventListener('focusin', e => { if (e.target.matches('#t-subject,#t-body')) last = e.target; });
       form.querySelectorAll('[data-var]').forEach(b => b.addEventListener('click', () => insertAtCursor(last, `{{${b.dataset.var}}}`)));
+      form.querySelectorAll('[data-block]').forEach(b => b.addEventListener('click', () => insertAtCursor($('#t-body'), '\n' + BLOCKS[b.dataset.block] + '\n')));
       form.addEventListener('submit', e => { e.preventDefault(); Object.assign(t, { name: $('#t-name').value.trim() || 'Untitled', subject: $('#t-subject').value, body: $('#t-body').value, updated_at: new Date().toISOString() }); save(); render(); toast('Template saved.'); });
       $('#dup-tpl').addEventListener('click', () => { const c = { ...t, id: nid(), name: t.name + ' (copy)', updated_at: new Date().toISOString() }; p.templates.push(c); save(); setState({ template: c.id }); toast('Duplicated.'); });
       $('#del-tpl').addEventListener('click', async () => { if (await confirmBox('Delete template?', `"${t.name}" will be deleted.`, 'Delete')) { p.templates = p.templates.filter(x => x.id !== t.id); save(); setState({ template: null }); toast('Deleted.'); } });
@@ -282,6 +333,7 @@
       const keepDraft = () => { state.draft = { ...(state.draft || {}), [state.project]: { template: $('#m-tpl').value, subject: $('#m-subject').value, body: $('#m-body').value, promo: $('#m-promo').value, test: $('#m-test').value } }; try { sessionStorage.setItem('admin-ui', JSON.stringify(state)); } catch (e) {} };
       const draw = livePreview(() => $('#m-subject').value, () => $('#m-body').value, () => $('#m-promo').value);
       $('#send-form').addEventListener('input', () => { draw(); keepDraft(); });
+      main.querySelectorAll('[data-block]').forEach(b => b.addEventListener('click', () => insertAtCursor($('#m-body'), '\n' + BLOCKS[b.dataset.block] + '\n')));
       $('#m-tpl').addEventListener('change', () => { const t = p.templates.find(x => String(x.id) === $('#m-tpl').value); if (t) { $('#m-subject').value = t.subject; $('#m-body').value = t.body; } draw(); keepDraft(); });
       const check = () => { if (!$('#m-subject').value.trim() || !$('#m-body').value.trim()) { toast('Add a subject and a message.'); return false; } if (/\{\{\s*promo_code\s*\}\}/.test($('#m-subject').value + $('#m-body').value) && !$('#m-promo').value) { toast('This message uses {{promo_code}}: pick a code.'); return false; } return true; };
       $('#send-test').addEventListener('click', () => { if (!check()) return; if (!okEmail($('#m-test').value.trim())) return toast('Enter a valid test address.'); toast(`Preview: a test would go to ${$('#m-test').value.trim()}. Sending isn't connected yet.`); });
